@@ -1,8 +1,8 @@
 # Hope Sojourns website style guide
 
-Version 4.138
+Version 4.139
 
-Last reviewed: November 27, 2026
+Last reviewed: November 28, 2026
 
 Prayer Portal gender selectors offer exactly Male, Female and Prefer not to say. Prefer not to say is the default for access requests and for profiles with no current selection. Resource gender-audience controls use the same three labels. Keep this profile information private.
 
@@ -1046,13 +1046,23 @@ Keep the original question, “Name a continent.” The hint may mention contine
 
 ### Biblillion adventure choices and keepsakes
 
-New journeys use a tentative-answer decision card. Show only the submitted answer and its score before the player banks it; keep the full bank and word cloud hidden until the final reveal. “Take [points] points & stamp” finalizes the score. “Dig deeper” explicitly gives up that score and resumes the remaining 25-second clock. The latest submitted answer wins, including a lower score or zero; an earlier answer may be typed again. Decision time pauses the clock; automatic answer checking does not. Keep the loss-of-score warning beside the choice, with no timer reset or extra speed bonus.
+New journeys use a tentative-answer decision card. Show only the submitted answer and its score before the player banks it; keep the full bank and word cloud hidden until the final reveal. “Next” finalizes the score. “ReTry” explicitly gives up that score and resumes the remaining 25-second clock. The latest submitted answer wins, including a lower score or zero; an earlier answer may be typed again. Decision time pauses the clock; automatic answer checking does not. Keep the loss-of-score warning beside the choice, with no timer reset or extra speed bonus.
 
 Use the shared forest/gold palette for the illustrated flight route, word cloud, reflection cards and arrival postcard. Every visited discovery moves the plane toward arrival, including misses. Respect reduced motion. On phones, compact the passport to the route and step labels while the answer form is open; keep input, timer and submit action together. Journal remains accessible from the header. Save postcard PNGs using the shared palette and existing destination photography without photo credits on the image.
 
 Label word-cloud preview sizes as editorial rankings, never measured popularity. Switch to live frequency only after 25 distinct question-scoped browser contributors with reviewed canonical answers. Display a readable, wrapping text cloud, with accessible list semantics. Reflections are original imagined moments, never fabricated host testimony. Reveal a theme, its actual matching-question count, an optional unscored destination phrase and a small next action at arrival. Keep the seven-day preparation invitation and native sharing/copy/email invitation controls clear and optional.
 
+### Biblillion mobile focus, action buttons and bubble cloud
+
+On mobile, keep the question, timer, answer input and primary action in one compact column. Replace the large inline passport with a destination/score/flight strip and a Passport button. The scoreboard and journal stay in the header. Focus the answer input when a question loads or ReTry is chosen; do not change layout on input focus/blur, which can move a submit button during a Safari tap.
+
+After a scored answer, use Next as the larger green primary button and ReTry as the smaller secondary action. Next keeps the tentative score and loads the next question in one step; ReTry gives it up and resumes the remaining clock. Review last discovery opens a dialog with the recorded answer, stamp and supporting options. Timeout reveals retain a strongly outlined green Next question button, with keyboard focus moved there. The last continuation is Finish journey. Show answer lists, reflections, word clouds, rewards, themes, postcards and preparation/sharing as actual labeled buttons with aria-expanded and aria-controls; keep secondary panels closed until chosen. Preserve the seven-step passport in its dialog and desktop panel.
+
+Word-cloud answers are circles sized by their editorial rank or live frequency. Center the largest circle and scatter the remaining circles around it without collisions. Use stable seeded positions, responsive geometry, shared palette tokens and accessible full labels. Allow up to 20 circles; the full reviewed list remains available through See all answers. Personal/global scoreboards use a readable top-five list with a clear toggle and friendly optional player-name controls. Pending names are displayed publicly as Traveler, never as unreviewed custom text.
+
 ## Revision history
+
+- November 28, 2026 — Version 4.139. Simplified mobile game layout, added Next/ReTry and focus behavior, button disclosures, centered bubble clouds, personal/global top-five scores and MMT player-name review. Local validation and review; no release authorized.
 
 - November 27, 2026 — Version 4.138. Added latest-answer risk choices, animated route, editorial/live word cloud, themed reflections, destination phrases, postcard journal and friend invitations. Preserved the complete question bank and legacy saves. Authorized commit, push and test-only deployment after validation.
 

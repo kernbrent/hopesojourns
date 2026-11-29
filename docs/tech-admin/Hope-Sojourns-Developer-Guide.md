@@ -1,8 +1,8 @@
 # Hope Sojourns developer guide
 
-Version 5.49
+Version 5.50
 
-Last reviewed: November 27, 2026
+Last reviewed: November 28, 2026
 
 Prayer Portal access-request and My account gender selectors have exactly three choices: male, female and undisclosed (Prefer not to say). New API submissions reject another; empty strings remain accepted for older optional-field clients. Existing blank or retired profile values display Prefer not to say in the editor and become undisclosed only when the user saves. No existing demographic data is automatically rewritten. Resource audience controls now offer male, female and undisclosed; new resources cannot select another. Existing resources retain any retired another restriction during edits, preventing an unchecked removed control from widening visibility. Resource access continues to match stored gender values exactly. Legacy audience metadata is labeled Legacy restricted audience.
 
@@ -1583,7 +1583,23 @@ souvenirs.js stores the latest 60 completed validated rounds in hs-biblillion-jo
 
 The local referral preview allows the public cloud GET and the three new runtime modules. Test builder/preview allowlists include adventure.js, discovery.js and souvenirs.js; normal builds continue to exclude Biblillion. Validate with tools/biblillion-adventure.test.mjs, existing game/history/timer/analytics tests, tools/check-biblillion-adventure.cjs, Worker Biblillion/AI tests, TypeScript, palette check, isolated artifact checks and deployment dry run. Test deployment requires only migration 0077 in the isolated test database; never copy business data or deploy this game to production.
 
+### Biblillion mobile controls and moderated scoreboards
+
+Next now calls bankDiscovery and advances the slot immediately; ReTry returns to the answer input with the remaining clock. Review last discovery renders a finalized slot in discovery-dialog. upgradeDisclosures converts game details/summary markup into real buttons and hidden panels with unique control IDs and expanded states. It also converts the passport cover while retaining existing passport classes/open styling. The compact mobile HUD keeps destination, points and route visible; the full passport is available in passport-dialog. Input focus is set after each question render and retry, without focus-dependent layout changes. Timed-out reveals focus and highlight Next question. Mobile and Safari-style checks cover one-step progression, input focus, disclosures and stable button hit targets.
+
+bubble-cloud.js lays out up to 20 circles, sorted by weight, with the largest at the center. Deterministic seeded scatter and collision checks keep refreshes stable; resize recalculates geometry. Size reflects the existing editorial/live cloud source, not a change to point values. Screen-reader labels retain full answers and frequency/rank context even when text wraps.
+
+Migration 0078_biblillion_scoreboards.sql adds round publication-key hashes, player-name review records and opt-in public leaderboard entries. Every newly recorded round gets a random private round-specific scoreSecret at its first answer; analytics retry events and restored rounds preserve it. The server stores its SHA-256 hash, binds subsequent events to that proof, and never exposes it on public score responses. Resumed older rounds do not acquire a new secret midway; their original stats continue, but publishing an older unbound round is unavailable. Personal top five completed journeys persist separately from the 60-postcard journal in hs-biblillion-best-v1; the optional browser name uses hs-biblillion-name-v1. Cleared local data removes these, not an already posted public score.
+
+GET /api/interest/public/biblillion/scoreboard exposes only the top five opted-in completed current-bank rounds: approved name or Traveler, server-calculated total, date, mode and destination. POST accepts only roundId, secret and name; it verifies origin, rate limits, proof ownership and seven recorded results, rejects supplied totals, and derives all points/bonuses from stored aggregates. Posting the same round is idempotent. Client-side totals cannot be submitted as global scores. This is an anonymous game board, not verified identities or a competitive anti-cheat system.
+
+player-names.js is shared between browser and Worker validation, with a matching declaration file. It restricts names to 2–20 English letters/numbers/spaces/apostrophes/hyphens, normalizes text, and screens profanity, common obfuscations, contact-like characters and staff impersonation. New custom names remain pending; only a Contacts editor’s MMT approval makes them public. /admin/biblillion/names GET/POST uses existing session, permission, CSRF and audit protections. Rejection hides related leaderboard entries without changing private round statistics. The public alias is not a unique or verified identity. MMT adds the Player names section with Pending/Approved/Rejected/All filters and Approve name/Reject name buttons.
+
+Validate with tools/biblillion-mobile.test.mjs and tools/check-biblillion-mobile.cjs (also --webkit), the updated adventure and legacy common checks, all Node game regressions, Worker tests, TypeScript, environment isolation, test artifact checks and the palette check. Local preview permits scoreboard GET/POST, name-review POST and the new runtime modules; normal production builds continue to exclude Biblillion. Migration 0078 is local/test-only unless a separate release is explicitly authorized. Current mobile/scoreboard changes remain uncommitted for review.
+
 ## Revision history
+
+- November 28, 2026 — Version 5.50. Simplified mobile game layout, added Next/ReTry and focus behavior, button disclosures, centered bubble clouds, personal/global top-five scores and MMT player-name review. Local validation and review; no release authorized.
 
 - November 27, 2026 — Version 5.49. Added latest-answer risk choices, animated route, editorial/live word cloud, themed reflections, destination phrases, postcard journal and friend invitations. Preserved the complete question bank and legacy saves. Authorized commit, push and test-only deployment after validation.
 

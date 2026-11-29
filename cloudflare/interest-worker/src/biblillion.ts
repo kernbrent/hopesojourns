@@ -1,3 +1,4 @@
+import {scoreBoard,scoreHash} from './biblillion-scores';
 import {AdminError,adminJson,authenticate,auditStatement,readAdminJson,type AdminEnv} from './admin';
 import {can} from './mmt-permissions';
 import {QUESTIONS,BANK_VERSION,LEGACY_BANK_VERSION,PREVIOUS_BANK_VERSION,SUPPORTED_BANKS,BALANCED_BANK_VERSION,REWARD_BANKS,COMMON_BANKS} from '../../../preview/biblillion/content.js';
@@ -17,6 +18,7 @@ async function rate(request:Request,env:AdminEnv){const now=Date.now(),hour=Math
 export async function handleBiblillion(request:Request,env:AdminEnv,path:string):Promise<Response>{
  if(env.ENVIRONMENT!=='test')return adminJson({error:'Not found.'},404);
  try{
+  if(path==='/public/biblillion/scoreboard'){if(request.method==='POST')await rate(request,env);return await scoreBoard(request,env);}
   if(path==='/public/biblillion/judge')return await judgeAnswer(request,env as JudgeEnv);
   if(path==='/public/biblillion/cloud'){
    if(request.method!=='GET')throw new AdminError(405,'METHOD','Use GET.');
@@ -31,9 +33,10 @@ export async function handleBiblillion(request:Request,env:AdminEnv,path:string)
   if(path==='/public/biblillion/results'){
    if(request.method!=='POST')throw new AdminError(405,'METHOD','Use POST.');
    if(request.headers.get('origin')!==new URL(request.url).origin)throw new AdminError(403,'ORIGIN','Share results from this website.');
-   const b=await readAdminJson(request,2048),keys=['id','roundId','bankVersion','roundDay','mode','destinationId','slot','questionId','answer','skipped','corrected','timedOut','reportingVersion','consent','consentVersion','judgmentId','selection','cloudToken'];
+   const b=await readAdminJson(request,2048),keys=['id','roundId','bankVersion','roundDay','mode','destinationId','slot','questionId','answer','skipped','corrected','timedOut','reportingVersion','consent','consentVersion','judgmentId','selection','cloudToken','scoreSecret'];
    if(Object.keys(b).some(k=>!keys.includes(k)))throw new AdminError(422,'EXTRA_FIELD','Only anonymous game-result fields are accepted.');
    const automatic=b.reportingVersion!==undefined;
+   if(b.scoreSecret!==undefined&&(!automatic||typeof b.scoreSecret!=='string'||!/^[a-f\d]{64}$/i.test(b.scoreSecret)))throw new AdminError(422,'SCORE_PROOF','Invalid round publication proof.');
    if(b.cloudToken!==undefined&&(!automatic||typeof b.cloudToken!=='string'||!UUID.test(b.cloudToken)))throw new AdminError(422,'CLOUD_TOKEN','Use a question-specific anonymous browser key.');
    if(automatic?(b.reportingVersion!==REPORTING_VERSION||'consent'in b||'consentVersion'in b):(b.consent!==true||b.consentVersion!==CONSENT))throw new AdminError(422,'REPORTING','Use a supported anonymous game report.');
    const id=field(b.id,36),roundId=field(b.roundId,36),version=field(b.bankVersion,40),day=field(b.roundDay,10),mode=field(b.mode,10),destination=field(b.destinationId,50),questionId=field(b.questionId,80);
@@ -47,14 +50,15 @@ export async function handleBiblillion(request:Request,env:AdminEnv,path:string)
    const answer=judged?(receipt?{name:receipt.answer,points:receipt.points}:undefined):question?.answers.find(a=>a.name===b.answer);
    if(!question||(COMMON_BANKS.includes(version)&&!question.active)||(!COMMON_BANKS.includes(version)&&!QUESTIONS.slice(0,version===LEGACY_BANK_VERSION?14:version===PREVIOUS_BANK_VERSION?210:286).includes(question))||(b.skipped?(b.answer!==null||b.corrected):!answer))throw new AdminError(422,'ANSWER','Use a reviewed answer or a skip.');
    if(!personal&&mode==='daily'&&expectedDaily(day,version)[Number(b.slot)].id!==questionId)throw new AdminError(422,'SCHEDULE','This question does not belong in that daily slot.');
-   const points=b.skipped?0:answer!.points,signature=await hash(JSON.stringify({roundId,version,day,mode,destination,slot:Number(b.slot),questionId,answer:b.skipped?null:answer!.name,skipped:b.skipped,corrected:b.corrected,points,...(automatic?{reportingVersion:REPORTING_VERSION}:{consent:CONSENT}),...(REWARD_BANKS.includes(version)?{timedOut:b.timedOut===true}:{}),...(judged?{judgmentId:b.judgmentId}:{}),...(personal?{selection:HISTORY_SELECTION}:{})}));
+   const points=b.skipped?0:answer!.points,signature=await hash(JSON.stringify({roundId,version,day,mode,destination,slot:Number(b.slot),questionId,answer:b.skipped?null:answer!.name,skipped:b.skipped,corrected:b.corrected,points,...(automatic?{reportingVersion:REPORTING_VERSION}:{consent:CONSENT}),...(REWARD_BANKS.includes(version)?{timedOut:b.timedOut===true}:{}),...(judged?{judgmentId:b.judgmentId}:{}),...(personal?{selection:HISTORY_SELECTION}:{}),...(b.scoreSecret?{publicationKey:await scoreHash(b.scoreSecret as string)}:{})}));
    const prior=await env.DB.prepare('SELECT request_hash FROM biblillion_results WHERE id=?').bind(id).first<{request_hash:string}>();
    if(prior){if(prior.request_hash!==signature)throw new AdminError(409,'ID_REUSED','This result ID was already used.');return adminJson({accepted:true});}
+   const owner=await env.DB.prepare('SELECT publication_key_hash FROM biblillion_rounds WHERE id=?').bind(roundId).first<{publication_key_hash:string|null}>();if(owner&&owner.publication_key_hash!==(b.scoreSecret?await scoreHash(b.scoreSecret as string):null))throw new AdminError(409,'ROUND_OWNER','This round uses different publication proof.');
    await rate(request,env);const now=new Date().toISOString(),today=dateKey();
    const cloudHash=b.cloudToken?await hash(`${env.ADMIN_SESSION_SECRET}:cloud:${questionId}:${b.cloudToken}`):null;
    await env.DB.batch([
-    env.DB.prepare('INSERT OR IGNORE INTO biblillion_rounds(id,bank_version,round_day,mode,destination_id,started_day,first_shared_at,last_shared_at) VALUES(?,?,?,?,?,?,?,?)').bind(roundId,version,day,mode,destination,today,now,now),
-    env.DB.prepare(`INSERT OR IGNORE INTO biblillion_results(id,request_hash,round_id,slot,question_id,answer,skipped,corrected,points,received_at,timed_out,judgment_id) SELECT ?,?,id,?,?,?,?,?,?,?,?,? FROM biblillion_rounds WHERE id=? AND bank_version=? AND round_day=? AND mode=? AND destination_id=? AND (recorded_slots & (1 << ?))=0`).bind(id,signature,Number(b.slot),questionId,b.skipped?null:answer!.name,b.skipped?1:0,b.corrected?1:0,points,now,b.timedOut===true?1:0,judged?b.judgmentId:null,roundId,version,day,mode,destination,Number(b.slot)),
+    env.DB.prepare('INSERT OR IGNORE INTO biblillion_rounds(id,bank_version,round_day,mode,destination_id,started_day,first_shared_at,last_shared_at,publication_key_hash) VALUES(?,?,?,?,?,?,?,?,?)').bind(roundId,version,day,mode,destination,today,now,now,b.scoreSecret?await scoreHash(b.scoreSecret as string):null),
+    env.DB.prepare(`INSERT OR IGNORE INTO biblillion_results(id,request_hash,round_id,slot,question_id,answer,skipped,corrected,points,received_at,timed_out,judgment_id) SELECT ?,?,id,?,?,?,?,?,?,?,?,? FROM biblillion_rounds WHERE id=? AND bank_version=? AND round_day=? AND mode=? AND destination_id=? AND (recorded_slots & (1 << ?))=0 AND publication_key_hash IS ?`).bind(id,signature,Number(b.slot),questionId,b.skipped?null:answer!.name,b.skipped?1:0,b.corrected?1:0,points,now,b.timedOut===true?1:0,judged?b.judgmentId:null,roundId,version,day,mode,destination,Number(b.slot),b.scoreSecret?await scoreHash(b.scoreSecret as string):null),
     env.DB.prepare('DELETE FROM biblillion_results WHERE received_at<?').bind(new Date(Date.now()-180*86400000).toISOString()),
     ...(cloudHash&&!b.skipped&&!judged?[env.DB.prepare('INSERT INTO biblillion_cloud_contributions(question_id,contributor_hash,answer,updated_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM biblillion_results WHERE id=? AND request_hash=?) ON CONFLICT(question_id,contributor_hash) DO UPDATE SET answer=excluded.answer,updated_at=excluded.updated_at').bind(questionId,cloudHash,answer!.name,now,id,signature)]:[]),
    ]);
@@ -62,6 +66,15 @@ export async function handleBiblillion(request:Request,env:AdminEnv,path:string)
    return adminJson({accepted:true},201);
   }
   const write=request.method!=='GET',session=await authenticate(request,env,write);if(!can(session.user,'contacts',write))throw new AdminError(403,'ACCESS_DENIED','Contacts access is required.');
+  if(path==='/admin/biblillion/names'&&request.method==='GET'){
+   const status=new URL(request.url).searchParams.get('status')||'pending';if(!['pending','approved','rejected','all'].includes(status))throw new AdminError(422,'FILTER','Choose a listed name status.');
+   const names=await env.DB.prepare("SELECT id,name,status,created_at,reviewed_at FROM biblillion_player_names WHERE (?='all' OR status=?) ORDER BY created_at DESC,id LIMIT 100").bind(status,status).all();return adminJson({names:names.results,canEdit:can(session.user,'contacts',true)});
+  }
+  if(path==='/admin/biblillion/names'&&request.method==='POST'){
+   const b=await readAdminJson(request,1024);if(typeof b.id!=='string'||!UUID.test(b.id)||!['approved','rejected'].includes(String(b.status)))throw new AdminError(422,'NAME_REVIEW','Choose Approve or Reject.');
+   const found=await env.DB.prepare('SELECT id FROM biblillion_player_names WHERE id=?').bind(b.id).first();if(!found)throw new AdminError(404,'NAME','Name not found.');
+   await env.DB.batch([env.DB.prepare('UPDATE biblillion_player_names SET status=?,reviewed_at=?,reviewed_by=? WHERE id=?').bind(b.status,new Date().toISOString(),session.user!.id,b.id),auditStatement(env,'biblillion_player_name',b.id,'reviewed_name',{status:b.status})]);return adminJson({saved:true});
+  }
   if(path==='/admin/biblillion/reviews'&&request.method==='GET'){
    const reviewURL=new URL(request.url),status=reviewURL.searchParams.get('status')||'pending',offset=Number(reviewURL.searchParams.get('offset')||0);if(!Number.isInteger(offset)||offset<0||offset>1000000)throw new AdminError(422,'FILTER','Choose a valid review page.');if(!['pending','approved','rejected','all'].includes(status))throw new AdminError(422,'FILTER','Choose a listed status.');
    const rows=await env.DB.prepare("SELECT * FROM biblillion_answer_reviews WHERE (?='all' OR status=?) ORDER BY last_seen_at DESC,id LIMIT 100 OFFSET ?").bind(status,status,offset).all();

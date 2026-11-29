@@ -91,7 +91,7 @@ if (biblillionTest) {
   const gameDirectory = path.join(outputDirectory, 'biblillion');
   await mkdir(gameDirectory, {recursive: true});
   // Copy runtime assets only; never publish the source README or local tooling.
-  for (const file of ['index.html', 'game.css', 'game.js', 'content.js', 'engine.js','expanded-bank.js','destinations.js','analytics.js','passport.js','general-bank.js','question-settings.js','rewards.js','timer.js','passport.css','friendly-bank.js','mission-bank.js','country-areas.js','open-ended.js','adventure.js','discovery.js','souvenirs.js']) {
+  for (const file of ['index.html', 'game.css', 'game.js', 'content.js', 'engine.js','expanded-bank.js','destinations.js','analytics.js','passport.js','general-bank.js','question-settings.js','rewards.js','timer.js','passport.css','friendly-bank.js','mission-bank.js','country-areas.js','open-ended.js','adventure.js','discovery.js','souvenirs.js','player-names.js','scoreboard.js','bubble-cloud.js']) {
     const source = path.join(repositoryRoot, 'preview/biblillion', file);
     if (file === 'index.html') {
       const html = (await readFile(source, 'utf8'))
