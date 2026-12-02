@@ -1,8 +1,8 @@
 # Hope Sojourns website style guide
 
-Version 4.139
+Version 4.140
 
-Last reviewed: November 28, 2026
+Last reviewed: December 1, 2026
 
 Prayer Portal gender selectors offer exactly Male, Female and Prefer not to say. Prefer not to say is the default for access requests and for profiles with no current selection. Resource gender-audience controls use the same three labels. Keep this profile information private.
 
@@ -1060,7 +1060,15 @@ After a scored answer, use Next as the larger green primary button and ReTry as 
 
 Word-cloud answers are circles sized by their editorial rank or live frequency. Center the largest circle and scatter the remaining circles around it without collisions. Use stable seeded positions, responsive geometry, shared palette tokens and accessible full labels. Allow up to 20 circles; the full reviewed list remains available through See all answers. Personal/global scoreboards use a readable top-five list with a clear toggle and friendly optional player-name controls. Pending names are displayed publicly as Traveler, never as unreviewed custom text.
 
+### Biblillion opening sequence
+
+The silent opening is an approximately 11-second, full-screen game preview: destination cards, the familiar-to-unexpected scoring example, and the seven passport stamps. Use the shared forest, gold, paper and passport colors, original game typography, existing destination photography and actual stamp artwork. Food earns 35, Love 85 and Someone to talk to 100, read from the reviewed bank. Make clear that this is a demonstration; no question timer or score has started. Keep Skip intro, Pause/Resume and Play now visible throughout. Each new scene enters gently, and passport stamps land in sequence without flashing or automatic audio.
+
+On phones, keep the visuals and controls inside the available viewport, including compact landscape layouts and safe-area insets. Reduced motion shows a still overview with Play now instead of an auto-advancing animation. Show the opener at most once per Central-time day on a browser, and bypass it if either mode has an unfinished journey. Watch the opening in Help replays it without resetting the game or clearing typed text. Replay and Skip must leave the saved question clock intact.
+
 ## Revision history
+
+- December 1, 2026 — Version 4.140. Added the silent, skippable opening preview, scoring demonstration and passport sequence, daily preference, unfinished-game bypass and reduced-motion overview. Help can replay it without affecting the real game. Authorized commit, push and test-only deployment after validation.
 
 - November 28, 2026 — Version 4.139. Simplified mobile game layout, added Next/ReTry and focus behavior, button disclosures, centered bubble clouds, personal/global top-five scores and MMT player-name review. Local validation and review; no release authorized.
 

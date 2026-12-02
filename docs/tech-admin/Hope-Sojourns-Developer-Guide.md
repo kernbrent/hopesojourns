@@ -1,8 +1,8 @@
 # Hope Sojourns developer guide
 
-Version 5.50
+Version 5.51
 
-Last reviewed: November 28, 2026
+Last reviewed: December 1, 2026
 
 Prayer Portal access-request and My account gender selectors have exactly three choices: male, female and undisclosed (Prefer not to say). New API submissions reject another; empty strings remain accepted for older optional-field clients. Existing blank or retired profile values display Prefer not to say in the editor and become undisclosed only when the user saves. No existing demographic data is automatically rewritten. Resource audience controls now offer male, female and undisclosed; new resources cannot select another. Existing resources retain any retired another restriction during edits, preventing an unchecked removed control from widening visibility. Resource access continues to match stored gender values exactly. Legacy audience metadata is labeled Legacy restricted audience.
 
@@ -1597,7 +1597,17 @@ player-names.js is shared between browser and Worker validation, with a matching
 
 Validate with tools/biblillion-mobile.test.mjs and tools/check-biblillion-mobile.cjs (also --webkit), the updated adventure and legacy common checks, all Node game regressions, Worker tests, TypeScript, environment isolation, test artifact checks and the palette check. Local preview permits scoreboard GET/POST, name-review POST and the new runtime modules; normal production builds continue to exclude Biblillion. Migration 0078 is local/test-only unless a separate release is explicitly authorized. Current mobile/scoreboard changes remain uncommitted for review.
 
+### Biblillion non-scoring opening preview
+
+opening.js and opening.css implement the silent three-scene preview in opening-dialog. The 11-second timeline uses requestAnimationFrame, pauses while hidden or explicitly paused, and supports Skip intro, Play now and Escape. Reduced-motion preference changes switch to a still summary with no automatic dismissal; the player starts explicitly. createOpening exposes autoPlay(store) and play(). The first game render waits through a promise callback rather than blocking module evaluation with top-level await; load events remain usable while the preview is open. Existing background-tab/dialog timer behavior pauses a replay during actual play, and replay preserves input and score state.
+
+The browser-local hs-biblillion-opening-v1 value records the most recent America/Chicago date. shouldOpen bypasses either unfinished mode and suppresses repeat automatic openings that day. Clearing game progress clears this preference too. No opening event, demo answer, point, stamp, contact, or seen-date is sent to MMT. No new Worker route, integration, schema, media service or paid generation is involved. Actual demo scores come from mission-everyday-needs; the passport uses stampMarkup and JOURNEY_STEPS. Destination cards use existing Athens and Belize imagery plus the smaller Mexico City host street-setting WebP, approximately 644 KB total instead of multi-megabyte source images. Do not promise arrival stamps for incorrect answers: this is an illustrative passport, while the real game retains its scoring rules.
+
+The test builder, static preview and isolated referral-preview allowlists include opening.js and opening.css. Normal builds still exclude Biblillion. Existing browser checks dismiss the preview in fresh contexts so their assertions continue to exercise gameplay; the dedicated tools/check-biblillion-opening.cjs checks the complete sequence, pause/skip/automatic finish, daily suppression, unfinished bypass, manual replay with preserved timer/input, reduced motion, small portrait/landscape layouts and blocked storage. tools/biblillion-opening.test.mjs verifies the policy, timeline boundaries and real example scores. Browser tooling uses the currently bundled Playwright runtime. No backend behavior changes; validate existing game regressions, mobile/Safari-style checks, static references and the palette before release. Authorized commit, push and test-only deployment after validation.
+
 ## Revision history
+
+- December 1, 2026 — Version 5.51. Added the silent, skippable opening preview, scoring demonstration and passport sequence, daily preference, unfinished-game bypass and reduced-motion overview. Help can replay it without affecting the real game. Authorized commit, push and test-only deployment after validation.
 
 - November 28, 2026 — Version 5.50. Simplified mobile game layout, added Next/ReTry and focus behavior, button disclosures, centered bubble clouds, personal/global top-five scores and MMT player-name review. Local validation and review; no release authorized.
 

@@ -1,3 +1,4 @@
+import {createOpening,OPENING_KEY} from './opening.js';
 import {bubbleLayout} from './bubble-cloud.js';
 import {setupScoreboard,rememberScore,BEST_KEY,NAME_KEY} from './scoreboard.js';
 import {ADVENTURE,themeFor,cloudModel,questionThemes} from './adventure.js';
@@ -118,10 +119,14 @@ function startPractice(){store.practice=historyRound('practice',dateKey(),crypto
 const scoreboard=setupScoreboard({current,flush:()=>report.flush(),questionsRecorded:()=>!store.pendingEvents.length});
 $('#scores-button').onclick=()=>scoreboard.open();
 $('#journal-button').onclick=openJournal;
+const opening=createOpening();
+$('#watch-opening').onclick=()=>{$('#help-dialog').close();void opening.play();};
 $('#help-button').onclick=()=>$('#help-dialog').showModal();$('#privacy-button').onclick=()=>$('#privacy-dialog').showModal();
 document.querySelectorAll('[data-close]').forEach(button=>button.onclick=()=>button.closest('dialog').close());
-$('#reset-button').onclick=()=>{report.clearPending();try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(JOURNAL_KEY);localStorage.removeItem(BEST_KEY);localStorage.removeItem(NAME_KEY);}catch{}document.cookie=`hs_biblillion_progress=; Path=${cookiePath}; Max-Age=0; SameSite=Lax`;Object.assign(store,{daily:historyRound(),practice:null,mode:'daily',pendingEvents:[],cloudTokens:{},history:restoreHistory()});notice='Your saved Biblillion progress was cleared. A fresh daily round is ready.';$('#privacy-dialog').close();render(true);};
-save();render();void report.flush();
+$('#reset-button').onclick=()=>{report.clearPending();try{localStorage.removeItem(STORAGE_KEY);localStorage.removeItem(JOURNAL_KEY);localStorage.removeItem(BEST_KEY);localStorage.removeItem(NAME_KEY);localStorage.removeItem(OPENING_KEY);}catch{}document.cookie=`hs_biblillion_progress=; Path=${cookiePath}; Max-Age=0; SameSite=Lax`;Object.assign(store,{daily:historyRound(),practice:null,mode:'daily',pendingEvents:[],cloudTokens:{},history:restoreHistory()});notice='Your saved Biblillion progress was cleared. A fresh daily round is ready.';$('#privacy-dialog').close();render(true);};
+let gameStarted=false;
+function startGame(){if(gameStarted)return;gameStarted=true;save();render(true);void report.flush();}
+void opening.autoPlay(store).then(startGame).catch(startGame);
 window.addEventListener('online',()=>void report.flush());
 
 window.addEventListener('pagehide',()=>activeTimer?.stop());
