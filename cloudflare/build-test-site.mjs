@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { verifySiteAssets } from '../tools/verify-site-assets.mjs';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-// Explicit opt-in keeps the Biblillion test release out of normal production builds.
+// The authorized public release includes Biblillion in the shared site artifact.
 const biblillionTest = process.argv.includes('--biblillion-test');
 const outputName = biblillionTest ? 'site-dist-biblillion-test' : 'site-dist';
 const outputDirectory = path.resolve(repositoryRoot, outputName);
@@ -85,9 +85,7 @@ for (const entry of publicEntries) {
   await stat(source);
   await cp(source, path.join(outputDirectory, entry), { recursive: true });
 }
-if (!biblillionTest) await rm(path.join(outputDirectory,'admin/biblillion'),{recursive:true,force:true});
-
-if (biblillionTest) {
+{
   const gameDirectory = path.join(outputDirectory, 'biblillion');
   await mkdir(gameDirectory, {recursive: true});
   // Copy runtime assets only; never publish the source README or local tooling.
@@ -95,8 +93,9 @@ if (biblillionTest) {
     const source = path.join(repositoryRoot, 'preview/biblillion', file);
     if (file === 'index.html') {
       const html = (await readFile(source, 'utf8'))
-        .replace('Hope Sojourns local preview', 'Hope Sojourns test preview')
-        .replace('LOCAL PROTOTYPE', 'TEST PREVIEW');
+        .replace('Hope Sojourns local preview', biblillionTest ? 'Hope Sojourns test preview' : 'Hope Sojourns')
+        .replace('LOCAL PROTOTYPE', biblillionTest ? 'TEST PREVIEW' : 'BIBLILLION')
+        .replace('<meta name="robots" content="noindex,nofollow">', biblillionTest ? '<meta name="robots" content="noindex,nofollow">' : '');
       await writeFile(path.join(gameDirectory, file), html);
     } else await cp(source, path.join(gameDirectory, file));
   }
@@ -111,13 +110,13 @@ if (biblillionTest) {
       if (entry.isDirectory()) await reviseCache(location);
       else if (entry.name.endsWith('.html')) {
         const html = await readFile(location, 'utf8');
-        await writeFile(location, html.replace(/\/script\.js\?v=[^"']+/g, '/script.js?v=2026-11-27.biblillion-adventure1').replace(/\/admin\/mmt-navigation\.js\?v=[^"']+/g,'/admin/mmt-navigation.js?v=2026-11-27.biblillion-adventure1').replace(/\/admin\/mmt-session\.js\?v=[^"']+/g,'/admin/mmt-session.js?v=2026-11-27.biblillion-adventure1'));
+        await writeFile(location, html.replace(/\/script\.js\?v=[^"']+/g, '/script.js?v=2026-12-03.biblillion-public1').replace(/\/admin\/mmt-navigation\.js\?v=[^"']+/g,'/admin/mmt-navigation.js?v=2026-12-03.biblillion-public1').replace(/\/admin\/mmt-session\.js\?v=[^"']+/g,'/admin/mmt-session.js?v=2026-12-03.biblillion-public1'));
       }
     }
   }
   await reviseCache(outputDirectory);
   const headerPath = path.join(outputDirectory, '_headers');
-  await writeFile(headerPath, (await readFile(headerPath, 'utf8'))+'\n/biblillion/*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  X-Robots-Tag: noindex, nofollow\n');
+  await writeFile(headerPath, (await readFile(headerPath, 'utf8'))+'\n/biblillion/*\n  Cache-Control: no-store\n  Referrer-Policy: no-referrer\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n'+(biblillionTest?'  X-Robots-Tag: noindex, nofollow\n':''));
 }
 
 await mkdir(path.join(outputDirectory, "downloads"), { recursive: true });
@@ -127,4 +126,4 @@ await cp(
 );
 
 const assets = await verifySiteAssets(outputDirectory);
-console.log(`Prepared ${publicEntries.length} public site entries${biblillionTest ? ' plus Biblillion (TEST ONLY)' : ''}; verified ${assets.references} script/style references across ${assets.pages} pages. Output: ${outputName}`);
+console.log(`Prepared ${publicEntries.length} public site entries plus Biblillion${biblillionTest ? ' (TEST PREVIEW)' : ''}; verified ${assets.references} script/style references across ${assets.pages} pages. Output: ${outputName}`);

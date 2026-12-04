@@ -1,0 +1,54 @@
+.athens-ministry-invitation {background:var(--forest-wash);border-block:1px solid var(--forest-soft);}
+.athens-ministry-invitation .ministry-invitation-inner {max-width:1100px;margin:auto;display:flex;gap:2rem;align-items:center;justify-content:space-between;}
+.athens-ministry-invitation p {max-width:44rem;}
+.athens-ministry-invitation .button {flex-shrink:0;}
+.athens-interviews {scroll-margin-top:7rem;}
+.athens-interviews .interview-heading {max-width:48rem;margin-bottom:2rem;}
+.athens-interviews .interview-layout {display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr);gap:2rem;align-items:start;}
+.athens-interviews .interview-stage {padding:1.25rem;border:1px solid var(--forest-soft);border-radius:1.25rem;background:var(--paper);min-width:0;}
+.athens-interviews .interview-screen {position:relative;aspect-ratio:9/16;max-width:340px;margin:auto;background:var(--forest-deep);border-radius:.65rem;overflow:hidden;}
+.athens-interviews .interview-screen video,.athens-interviews .interview-screen iframe,.athens-interviews .interview-screen > div {width:100%;height:100%;border:0;display:block;}
+.athens-interviews .interview-screen .interview-start {position:absolute;inset:auto 1rem 1rem;width:calc(100% - 2rem);height:auto;z-index:1;}
+.athens-interviews .interview-question {font-family:Georgia,serif;font-size:1.4rem;line-height:1.4;margin:.5rem 0 1rem;overflow-wrap:anywhere;}
+.athens-interviews .interview-now {font-size:.9rem;font-weight:700;color:var(--forest);margin:1rem 0 .3rem;}
+.athens-interviews .interview-meta {display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;font-size:.95rem;margin:0;}
+.athens-interviews .interview-meta dt {font-weight:700;}
+.athens-interviews .interview-meta dd {margin:0;}
+.athens-interviews .interview-recorded {font-size:.875rem;color:var(--muted);margin:1rem 0 0;}
+.athens-interviews .channel-guide {min-width:0;border:1px solid var(--forest-soft);border-radius:1.25rem;background:var(--paper);padding:1.25rem;}
+.athens-interviews .channel-guide h3 {font-size:1.5rem;margin:0 0 .35rem;}
+.athens-interviews .channel-guide-intro {color:var(--muted);font-size:.95rem;margin:0 0 1rem;}
+.athens-interviews .channel-group {border:1px solid var(--forest-soft);border-radius:.75rem;overflow:hidden;margin-top:.75rem;}
+.athens-interviews .channel-group > summary {cursor:pointer;padding:1rem;min-height:48px;background:var(--forest-wash);font-weight:700;color:var(--forest-dark);}
+.athens-interviews .channel-group > summary small {display:block;margin:.25rem 0 0 1rem;font-weight:400;color:var(--muted);font-size:.9rem;}
+.athens-interviews .channel-episodes {list-style:none;padding:.5rem;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;min-width:0;}
+.athens-interviews .channel-episodes > li {min-width:0;}
+.athens-interviews .channel-episode {font:inherit;text-align:left;width:100%;display:block;cursor:pointer;border:1px solid var(--forest-soft);border-radius:.55rem;padding:.75rem;background:var(--paper);color:var(--ink);min-height:76px;min-width:0;overflow:hidden;}
+.athens-interviews .channel-episode:hover {background:var(--forest-wash);}
+.athens-interviews .channel-episode[aria-current=true] {background:var(--forest-wash);border-color:var(--forest);box-shadow:inset 4px 0 var(--gold);}
+.athens-interviews .channel-episode-top {display:flex;justify-content:space-between;gap:.6rem;color:var(--forest);font-size:.82rem;font-weight:700;margin-bottom:.3rem;}
+.athens-interviews .guide-question-window {display:block;overflow:hidden;}
+.athens-interviews .guide-question {display:block;width:max-content;min-width:100%;white-space:nowrap;font-size:1rem;line-height:1.5;}
+.athens-interviews .channel-episode:not(:hover):not(:focus-visible) .guide-question {max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+.athens-interviews .channel-episode:is(:hover,:focus-visible)[data-overflow=true] .guide-question {animation:athens-guide-scroll var(--scroll-duration,10s) linear infinite;}
+@keyframes athens-guide-scroll {0%,15%{transform:translateX(0)}85%,100%{transform:translateX(calc(-1 * var(--scroll-distance,0px)))}}
+.athens-interviews :is(button,a,summary,input):focus-visible {outline:3px solid var(--gold);outline-offset:3px;}
+.athens-interviews .interview-options {margin-top:1rem;padding-top:1rem;border-top:1px solid var(--forest-soft);}
+.athens-interviews .interview-options label {display:flex;gap:.65rem;align-items:start;cursor:pointer;font-size:.95rem;min-height:44px;}
+.athens-interviews .interview-options input {width:1.15rem;height:1.15rem;flex-shrink:0;margin-top:.15rem;accent-color:var(--forest);}
+.athens-interviews .up-next {background:var(--gold-wash);border:1px solid var(--gold-soft);padding:.8rem;border-radius:.6rem;min-height:4.5rem;margin-top:.5rem;}
+.athens-interviews .up-next p {font-size:.95rem;margin:0 0 .6rem;}
+.athens-interviews .interview-cancel {font:inherit;font-size:.9rem;min-height:44px;padding:.4rem .8rem;background:var(--paper);color:var(--forest-dark);border:1px solid var(--forest);border-radius:.4rem;cursor:pointer;}
+.athens-interviews [hidden] {display:none!important;}
+.athens-interviews .interview-actions {display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-top:1.5rem;}
+.athens-interviews .interview-full {display:block;font:inherit;width:100%;min-height:44px;padding:.65rem;cursor:pointer;margin-top:.65rem;background:var(--paper);color:var(--forest-dark);border:1px solid var(--forest);border-radius:.5rem;}
+.athens-interviews .interview-status {font-size:.9rem;color:var(--muted);min-height:1.4em;}
+@media(max-width:760px){.athens-ministry-invitation .ministry-invitation-inner{display:block}.athens-interviews .interview-layout{grid-template-columns:1fr}.athens-interviews .interview-screen{max-width:310px}.athens-interviews .interview-stage,.athens-interviews .channel-guide{padding:1rem}.athens-interviews .interview-meta{grid-template-columns:1fr;gap:.1rem}.athens-interviews .interview-meta dd{margin-bottom:.4rem}.athens-interviews .channel-group > summary{padding:.85rem}}
+@media(prefers-reduced-motion:reduce){.athens-interviews .guide-question{white-space:normal;width:auto!important;max-width:100%;overflow:visible!important;text-overflow:clip!important;transform:none!important;animation:none!important}.athens-interviews .channel-episode{height:auto}}
+
+.athens-interviews .interview-audio {display:flex;align-items:center;gap:.75rem;max-width:340px;margin:.8rem auto 0;}
+.athens-interviews .interview-mute {font:inherit;font-size:.9rem;min-width:5rem;min-height:44px;padding:.4rem .65rem;border:1px solid var(--forest);border-radius:.4rem;background:var(--paper);color:var(--forest-dark);cursor:pointer;}
+.athens-interviews .interview-volume-label {display:flex;align-items:center;gap:.5rem;flex:1;min-width:0;font-size:.85rem;font-weight:700;color:var(--forest);}
+.athens-interviews .interview-volume {width:100%;min-width:2rem;min-height:44px;accent-color:var(--forest);cursor:pointer;}
+.athens-interviews .interview-volume-value {min-width:3rem;text-align:right;font-size:.85rem;font-variant-numeric:tabular-nums;}
+.athens-interviews .interview-device-volume {max-width:340px;margin:.35rem auto 0;font-size:.8rem;color:var(--muted);}

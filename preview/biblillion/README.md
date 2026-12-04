@@ -1,6 +1,6 @@
 # Biblillion Mission Journey Passport
 
-Original Hope Sojourns common-knowledge discovery game; no Krillion code, art or question sets are reused. This local revision requires explicit approval before commit, push or deployment to test.hopesojourns.com only. Production remains excluded.
+Original Hope Sojourns common-knowledge discovery game; no Krillion code, art or question sets are reused. Brent authorized public production release on December 3, 2026. The normal node cloudflare/build-test-site.mjs artifact includes /biblillion/, Resources navigation and the authenticated insights dashboard. Publish the same artifact to test and production, with isolated data and migrations. The historical test-only notes below describe earlier iterations and are superseded by this authorization; see the living developer guide for current release procedures.
 
 Choose one of nine destinations. Correct answers press destination-specific ink stamps onto a passport. Seven stamps earn 150 bonus points. A completed current-bank round also earns a score-based travel reward (0/25/50/100/150), up to 1,000 total points. Skips reveal discoveries without stamps. Points and badges have no cash value or trip credit. Clear spelling mistakes receive full points and show the canonical answer; ambiguous names require confirmation.
 

@@ -1,8 +1,18 @@
 # Hope Sojourns website style guide
 
-Version 4.140
+Version 4.142
 
-Last reviewed: December 1, 2026
+Last reviewed: December 3, 2026
+
+## Public game presentation
+
+The released Biblillion game uses its existing forest, paper and gold design. Public builds display BIBLILLION rather than a local prototype or test preview label, and Resources includes Biblillion discovery game. Preserve the responsive opening, reduced-motion overview, passport, readable question field, optional scoreboard name and moderated public names.
+
+## Athens ministry interviews and channel guide
+
+Use a forest-wash invitation below the Athens hero to introduce the people behind the ministries. Preserve the destination information, interest actions and Mission Journey walkthrough invitation. The interview section pairs a portrait player with a ministry channel guide on desktop and stacks them on mobile. Show the complete selected question below the player, followed by interviewee, ministry, city, country and recording date. Use the existing forest, paper, gold and Georgia/Segoe UI system.
+
+Ministry groups use native disclosure controls. The selected ministry is open; new ministries are collapsed until opened or selected. Question buttons retain their full accessible names and show duration and order. Overflowing question text scrolls right to left only on hover or keyboard focus; reduced-motion users receive wrapped text. Visible focus, arrow-key guide navigation, a five-second continuation notice, Stay with this question and a labeled automatic-advance checkbox preserve viewer control. Question eight and full-interview playback stop. Public playback uses the nine published Hope Sojourns YouTube videos with timed English captions. Keep labeled Volume and Mute/Unmute controls below the portrait player; preserve the chosen level across questions and full-interview playback. Show a brief device-volume instruction for phones and tablets. Local review can use either the finished MP4 files or the actual YouTube player.
 
 Prayer Portal gender selectors offer exactly Male, Female and Prefer not to say. Prefer not to say is the default for access requests and for profiles with no current selection. Resource gender-audience controls use the same three labels. Keep this profile information private.
 
@@ -1067,6 +1077,10 @@ The silent opening is an approximately 11-second, full-screen game preview: dest
 On phones, keep the visuals and controls inside the available viewport, including compact landscape layouts and safe-area insets. Reduced motion shows a still overview with Play now instead of an auto-advancing animation. Show the opener at most once per Central-time day on a browser, and bypass it if either mode has an unfinished journey. Watch the opening in Help replays it without resetting the game or clearing typed text. Replay and Skip must leave the saved question clock intact.
 
 ## Revision history
+
+- December 3, 2026 — Version 4.142. Recorded published captioned Athens videos and the public Biblillion presentation for the authorized test and production release.
+
+- December 3, 2026 — Version 4.141. Added the Athens ministry invitation, portrait interview player, metadata, grouped channel guide, focus/overflow behavior and controlled five-second continuation. Local review; YouTube publication and site release remain pending.
 
 - December 1, 2026 — Version 4.140. Added the silent, skippable opening preview, scoring demonstration and passport sequence, daily preference, unfinished-game bypass and reduced-motion overview. Help can replay it without affecting the real game. Authorized commit, push and test-only deployment after validation.
 

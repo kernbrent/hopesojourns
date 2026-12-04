@@ -110,6 +110,7 @@
         "KNOWLEDGE_DAILY_USD": "0",
         "KNOWLEDGE_MONTHLY_USD": "0",
         "ENVIRONMENT": "production",
+        "BIBLILLION_AI_ENABLED": "true",
         "SHARED_SIGNIN": "enabled",
         "MMT_EMAIL_PROVIDER": "resend",
         "MMT_EMAIL_DELIVERY_MODE": "live",
@@ -133,6 +134,9 @@
           "bucket_name": "hope-sojourns-guides-production"
         }
       ],
+      "ai": {
+        "binding": "BIBLILLION_AI"
+      },
       "services": [
         {
           "binding": "CSM_STATUS",

@@ -1,0 +1,75 @@
+{
+  "collections": [
+    {
+      "id": "new-start",
+      "ministry": "New Start Ministries",
+      "interviewee": "Dimitrius",
+      "city": "Athens",
+      "country": "Greece",
+      "website": "https://newstart.org.gr/",
+      "recordedLabel": "October 14, 2026",
+      "poster": "/assets/athens-dimitrius-interview.jpg",
+      "fullYoutubeId": "OsBzp6I7YjQ",
+      "fullDuration": "17:29",
+      "videos": [
+        {
+          "id": "dimitrius-1",
+          "question": "Tell us about yourself and your ministry in Athens.",
+          "duration": "1:03",
+          "youtubeId": "fNGfex1q2Uc",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-2",
+          "question": "How do you stay grounded in such emotionally demanding work?",
+          "duration": "2:53",
+          "youtubeId": "vkZjgJZsfwQ",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-3",
+          "question": "Tell us more about how you begin with God’s love and seek to avoid condemning people.",
+          "duration": "6:40",
+          "youtubeId": "dgwP47WzZjI",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-4",
+          "question": "What legal and practical realities do you encounter in Athens?",
+          "duration": "2:03",
+          "youtubeId": "iJBxYo_XeJE",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-5",
+          "question": "Does your outreach reach men as well as women?",
+          "duration": "0:40",
+          "youtubeId": "mBWihZKoS70",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-6",
+          "question": "Do you also encounter men serving female clients?",
+          "duration": "0:52",
+          "youtubeId": "I86JAqEcGkk",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-7",
+          "question": "How long can the journey toward restoration take?",
+          "duration": "2:28",
+          "youtubeId": "U4ZOn3SfGtw",
+          "captionsReviewed": true
+        },
+        {
+          "id": "dimitrius-8",
+          "question": "What qualities and preparation do you look for in an intern?",
+          "duration": "3:32",
+          "youtubeId": "QS5GtBJ-F30",
+          "captionsReviewed": true
+        }
+      ],
+      "fullCaptionsReviewed": true
+    }
+  ]
+}

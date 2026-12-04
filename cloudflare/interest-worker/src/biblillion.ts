@@ -16,7 +16,7 @@ function filters(url:URL){const days=Number(url.searchParams.get('days')||30),mo
 function where(f:ReturnType<typeof filters>,alias=''){const p=alias?alias+'.':'';return {sql:`${p}result_count>0 AND ${p}started_day>=? AND (?='all' OR ${p}mode=?) AND (?='all' OR ${p}destination_id=?)`,args:[f.from,f.mode,f.mode,f.destination,f.destination]};}
 async function rate(request:Request,env:AdminEnv){const now=Date.now(),hour=Math.floor(now/3600000),key=await hash(`${env.ADMIN_SESSION_SECRET||'test-only'}:biblillion:${hour}:${request.headers.get('cf-connecting-ip')||'local'}`);await env.DB.prepare('DELETE FROM biblillion_limits WHERE expires_at<?').bind(now).run();const row=await env.DB.prepare('INSERT INTO biblillion_limits(key,count,expires_at) VALUES(?,1,?) ON CONFLICT(key) DO UPDATE SET count=count+1 RETURNING count').bind(key,(hour+1)*3600000).first<{count:number}>();if((row?.count||0)>500)throw new AdminError(429,'RATE_LIMIT','Please try sharing again later. Your local progress is safe.');}
 export async function handleBiblillion(request:Request,env:AdminEnv,path:string):Promise<Response>{
- if(env.ENVIRONMENT!=='test')return adminJson({error:'Not found.'},404);
+ if(!['test','production'].includes(env.ENVIRONMENT||''))return adminJson({error:'Not found.'},404);
  try{
   if(path==='/public/biblillion/scoreboard'){if(request.method==='POST')await rate(request,env);return await scoreBoard(request,env);}
   if(path==='/public/biblillion/judge')return await judgeAnswer(request,env as JudgeEnv);

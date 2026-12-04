@@ -1,8 +1,26 @@
 # Hope Sojourns developer guide
 
-Version 5.51
+Version 5.53
 
-Last reviewed: December 1, 2026
+Last reviewed: December 3, 2026
+
+## Public Biblillion release
+
+Brent explicitly authorized the December 3, 2026 production release. This supersedes the historical test-only restrictions below. The normal site-dist artifact now includes the runtime allowlist at /biblillion/, its Resources menu link and /admin/biblillion/. Public builds use BIBLILLION and the normal Hope Sojourns title, without prototype labels or game noindex metadata. The optional --biblillion-test build remains a labeled, noindex review artifact. Deploy the same normal artifact to test and production.
+
+The Interest Worker accepts Biblillion routes in the named test and production environments. Authentication, Contacts permissions, CSRF, origin/rate checks, immutable answer receipts, server scoring and name moderation remain enforced. Apply migrations 0074–0078 separately to each environment; production required all five and test was already current. Use Cloudflare D1 Time Travel recovery before migration; do not export or copy business data between environments. Production receives its own BIBLILLION_AI binding and the same existing bounded answer-check policy (100 calls per UTC day, no retry or paid-provider fallback); general Knowledge AI budgets remain disabled. Each environment has independent game records, review queues, names and scores.
+
+Run all Node game regressions and Athens queue tests, Worker tests/type checks, environment isolation, both dry deployments, the palette checker, the public catalog builder and the allowlisted site build. Verify exact public asset hashes, successful cloud/scoreboard reads, rejection of unauthenticated MMT access, game navigation and an actual seven-question browser journey. The public repository must exclude private guides and local QA output. Upload identical final private user/developer HTML to their respective isolated guide buckets on release.
+
+## Athens ministry interview collection
+
+The Athens branch of destinations-public.js lazy-loads trips/athens/ministries.js after rendering public CMS content. The module adds the invitation and interview collection, loads its scoped ministries.css, and reads interviews.json. The same branch supports /trips/athens/ and /destination/?destination=athens. Other destinations retain their existing behavior. The manifest contains collections with ministry identity, city/country, recording date, poster, full-interview YouTube ID, and ordered question records with IDs, full questions, durations and caption-review status. Add only verified interviews; no fictional ministry groups are shown. The selected group opens and the others collapse when an episode is selected.
+
+interview-queue.mjs owns the provider-independent countdown. Only matching ended events for questions before the final question schedule continuation. Selection, replay, cancellation, disabled automatic advance and page exit invalidate a pending timer. The final question and full interview never advance to another ministry. The YouTube adapter uses the official iframe API with youtube-nocookie.com, origin, native controls and caption preference; the first playback requires a viewer action. Automatic-playback rejection leaves a Press Play instruction. External Volume and Mute/Unmute controls call the official iframe or native media API; a 500 ms read synchronizes built-in control changes. Page-local sound settings survive media selection. Destroy/pagehide clears the synchronization timer. Phones and tablets retain device volume controls. All nine edited videos are public on the Hope Sojourns channel (UCOD5ESemVtbar5PeN79CO5g), with timed English captions; interviews.json stores the verified IDs. Question videos retain unique Scripture endings and the World English Bible explanation.
+
+The loopback-only tools/serve-athens-ministries.cjs server on port 4286 serves allowlisted public files, a saved public destination response and explicitly mapped finished local MP4 files with HTTP range support. It injects local media URLs into the manifest response only for this preview. Native media URLs are accepted only on localhost/127.0.0.1 and are never published in the manifest. The server has no write routes and serves no portal, private guide or secret files. Preview fixture files remain under ignored outputs. This Athens feature requires no backend schema or private data changes. Set ATHENS_PREVIEW_YOUTUBE=1 and ATHENS_PREVIEW_PORT=4287 to check real YouTube playback locally.
+
+Validate with node --test tools/athens-interviews.test.mjs, the color-palette checker, tools/build_knowledge_site.py and cloudflare/build-test-site.mjs. node tools/check-athens-interviews.mjs reports missing media/caption readiness; add --release to fail the release gate until all nine YouTube IDs and nine caption reviews are complete. Browser review must cover five-second advance, cancel, final-question stop, manual selection, disclosure, keyboard focus and mobile overflow. YouTube upload/publishing requires explicit authorization separately from website release. Keep the full question and speaker context below the player when adding more ministries.
 
 Prayer Portal access-request and My account gender selectors have exactly three choices: male, female and undisclosed (Prefer not to say). New API submissions reject another; empty strings remain accepted for older optional-field clients. Existing blank or retired profile values display Prefer not to say in the editor and become undisclosed only when the user saves. No existing demographic data is automatically rewritten. Resource audience controls now offer male, female and undisclosed; new resources cannot select another. Existing resources retain any retired another restriction during edits, preventing an unchecked removed control from widening visibility. Resource access continues to match stored gender values exactly. Legacy audience metadata is labeled Legacy restricted audience.
 
@@ -1606,6 +1624,10 @@ The browser-local hs-biblillion-opening-v1 value records the most recent America
 The test builder, static preview and isolated referral-preview allowlists include opening.js and opening.css. Normal builds still exclude Biblillion. Existing browser checks dismiss the preview in fresh contexts so their assertions continue to exercise gameplay; the dedicated tools/check-biblillion-opening.cjs checks the complete sequence, pause/skip/automatic finish, daily suppression, unfinished bypass, manual replay with preserved timer/input, reduced motion, small portrait/landscape layouts and blocked storage. tools/biblillion-opening.test.mjs verifies the policy, timeline boundaries and real example scores. Browser tooling uses the currently bundled Playwright runtime. No backend behavior changes; validate existing game regressions, mobile/Safari-style checks, static references and the palette before release. Authorized commit, push and test-only deployment after validation.
 
 ## Revision history
+
+- December 3, 2026 — Version 5.53. Connected nine public Athens interviews with timed captions, added YouTube preview mode, and documented the authorized Biblillion production build, routes, isolated migrations and bounded provider configuration.
+
+- December 3, 2026 — Version 5.52. Documented the Athens collection manifest, YouTube/native adapters, queue cancellation, channel guide, read-only local preview and explicit media/caption release gate. No API or database changes; local review only.
 
 - December 1, 2026 — Version 5.51. Added the silent, skippable opening preview, scoring demonstration and passport sequence, daily preference, unfinished-game bypass and reduced-motion overview. Help can replay it without affecting the real game. Authorized commit, push and test-only deployment after validation.
 

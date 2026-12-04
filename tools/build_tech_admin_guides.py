@@ -705,11 +705,42 @@ def add_cover(doc: Document, spec: GuideSpec, version: str, reviewed: str) -> No
     org.add_run().add_break(WD_BREAK.PAGE)
 
 
-def add_contents_page(doc: Document, headings: list[str], numbering_ids: dict[str, int]) -> None:
+def add_contents_page(doc: Document, headings: list[str], numbering_ids: dict[str, int], *, balanced_pages: bool = False) -> None:
     heading = doc.add_paragraph("Guide map", style="Heading 1")
     heading.paragraph_format.space_before = Pt(0)
+    heading.paragraph_format.space_after = Pt(4)
     intro = doc.add_paragraph()
-    add_inline_text(intro, "Use Word’s Navigation Pane or this guide map to find a section.")
+    intro.paragraph_format.space_after = Pt(2)
+    intro.paragraph_format.line_spacing = 1
+    add_inline_text(intro, "Use Word’s Navigation Pane or this guide map to find a section.", base_size=10)
+    if balanced_pages and len(headings) >= 40:
+        # Two deliberately balanced maps avoid pushing one over-height,
+        # unsplittable table onto a page after an otherwise empty introduction.
+        half = (len(headings) + 1) // 2
+        for page_index, page_items in enumerate((headings[:half], headings[half:])):
+            if page_index:
+                continuation = doc.add_paragraph("Guide map continued", style="Heading 1")
+                continuation.paragraph_format.page_break_before = True
+                continuation.paragraph_format.space_before = Pt(0)
+                continuation.paragraph_format.space_after = Pt(8)
+            table = doc.add_table(rows=1, cols=2)
+            set_table_geometry(table, [CONTENT_WIDTH_DXA // 2, CONTENT_WIDTH_DXA - CONTENT_WIDTH_DXA // 2])
+            borders = OxmlElement("w:tblBorders")
+            for edge in ("top", "left", "bottom", "right", "insideH", "insideV"):
+                border = OxmlElement(f"w:{edge}")
+                border.set(qn("w:val"), "nil")
+                borders.append(border)
+            table._tbl.tblPr.append(borders)
+            midpoint = (len(page_items) + 1) // 2
+            for cell, items in zip(table.rows[0].cells, (page_items[:midpoint], page_items[midpoint:])):
+                cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.TOP
+                for index, item in enumerate(items):
+                    paragraph = cell.paragraphs[0] if index == 0 else cell.add_paragraph()
+                    apply_numbering(paragraph, numbering_ids["contents"], 0)
+                    paragraph.paragraph_format.space_after = Pt(4)
+                    paragraph.paragraph_format.line_spacing = Pt(13)
+                    add_inline_text(paragraph, re.sub(r"^\d+\.\s*", "", item), base_size=10.5)
+        return
     if len(headings) >= 40:
         table = doc.add_table(rows=1, cols=2)
         set_table_geometry(table, [CONTENT_WIDTH_DXA // 2, CONTENT_WIDTH_DXA - CONTENT_WIDTH_DXA // 2])
@@ -905,7 +936,7 @@ def build_guide(spec: GuideSpec) -> Path:
     }
 
     add_cover(doc, spec, version, reviewed)
-    add_contents_page(doc, section_headings, numbering_ids)
+    add_contents_page(doc, section_headings, numbering_ids, balanced_pages=spec.running_label == "Website Style Guide")
 
     start_index = 1
     while start_index < len(lines) and (not lines[start_index].strip() or lines[start_index].startswith("Version ") or lines[start_index].startswith("Last reviewed:")):
