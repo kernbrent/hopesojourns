@@ -88,7 +88,8 @@ assert(productionOriginList.includes("https://www.hopesojourns.com"), "productio
 console.log("Verified isolated test and production Workers, routes, origins, D1 databases, and private R2 receipt and guide buckets.");
 
 assert(testEnvironment.services?.every(s=>s.binding==='CSM_CONSOLIDATED'&&s.service==='hope-sojourns-csm-consolidated-test'), "test must bind only the isolated consolidated CSM service");
-assert(!productionEnvironment.vars.CONSOLIDATED_PORTAL, "consolidation is authorized for test only");
+assert(productionEnvironment.vars.CONSOLIDATED_PORTAL === "enabled", "production consolidation must be explicitly enabled");
+assert(productionEnvironment.services?.some(s=>s.binding==='CSM_CONSOLIDATED'&&s.service==='christian-steps-admin-api'&&s.entrypoint==='ConsolidatedCsm'), "production consolidation must use the private production CSM entrypoint");
 assert(testEnvironment.vars.SHARED_SIGNIN === "disabled", "test shared sign-in must stay disabled");
 assert(testEnvironment.vars.EMAIL_DELIVERY_MODE === "capture" && testEnvironment.vars.MMT_EMAIL_DELIVERY_MODE === "capture", "test mail must stay captured");
 assert(testEnvironment.vars.HS_PORTAL_ORIGIN === "https://test.hopesojourns.com", "test account links must stay on test");
@@ -100,3 +101,10 @@ assert(csmTest.r2_buckets?.length===1&&csmTest.r2_buckets[0].bucket_name==='hope
 assert(csmTest.services?.length===1&&csmTest.services[0].service==='hope-sojourns-interest-test'&&csmTest.services[0].entrypoint==='ConsolidatedIdentity','CSM test must bind only the private test identity authority');
 assert(!csmTest.secrets&&!Object.keys(csmTest.vars).some(k=>/PAYPAL|SECRET|TOKEN|RESEND/.test(k)),'CSM test must not configure live-provider credentials');
 console.log('Verified the private consolidated CSM service, test identity, namespaced test database and separate upload bucket.');
+
+const csmProduction=JSON.parse(await readFile(path.join(projectDirectory,'../csm-production-worker/wrangler.jsonc'),'utf8'));
+assert(csmProduction.name==='christian-steps-admin-api','production must preserve the existing CSM Worker and its provider secrets');
+assert(csmProduction.d1_databases.find(b=>b.binding==='CONSOLIDATED_DB')?.database_id===productionDatabase.database_id,'CSM production must use the HS production database');
+assert(csmProduction.r2_buckets[0].bucket_name==='christian-steps-ledger-attachments-production','existing CSM attachments must stay in production');
+assert(csmProduction.services.find(s=>s.binding==='CONSOLIDATED_IDENTITY')?.service==='hope-sojourns-interest-production','consolidated CSM identity must stay in production');
+assert(!JSON.stringify(csmProduction).includes('test.hopesojourns.com')&&!JSON.stringify(csmProduction).includes('hope-sojourns-interest-test'),'production must never use test services');

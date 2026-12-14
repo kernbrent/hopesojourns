@@ -41,7 +41,8 @@
     "personal_gift_history": "csm_ops_personal_gift_history",
     "personal_gift_guards": "csm_ops_personal_gift_guards",
     "personal_gift_limit": "csm_ops_personal_gift_limit",
-    "personal_gift_movements_gift": "csm_ops_personal_gift_movements_gift"
+    "personal_gift_movements_gift": "csm_ops_personal_gift_movements_gift",
+    "personal_gift_overrides": "csm_ops_personal_gift_overrides"
   },
   "ledger-migrations": {
     "admin_sessions": "csm_books_admin_sessions",

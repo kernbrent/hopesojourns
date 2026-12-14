@@ -128,7 +128,9 @@
         "SHARED_SIGNIN": "enabled",
         "MMT_EMAIL_PROVIDER": "resend",
         "MMT_EMAIL_DELIVERY_MODE": "live",
-        "ALLOWED_ORIGINS": "https://hopesojourns.com,https://www.hopesojourns.com,https://hopesojourns.pages.dev"
+        "ALLOWED_ORIGINS": "https://hopesojourns.com,https://www.hopesojourns.com,https://hopesojourns.pages.dev",
+        "CONSOLIDATED_PORTAL": "enabled",
+        "HS_PORTAL_ORIGIN": "https://hopesojourns.com"
       },
       "d1_databases": [
         {
@@ -155,6 +157,11 @@
         {
           "binding": "CSM_STATUS",
           "service": "christian-steps-admin-api"
+        },
+        {
+          "binding": "CSM_CONSOLIDATED",
+          "service": "christian-steps-admin-api",
+          "entrypoint": "ConsolidatedCsm"
         }
       ]
     }

@@ -4,7 +4,7 @@ import {actorContext,effectiveUser,hasPortal,permissions,type MmtIdentity} from 
 import {publicUser} from './mmt-users';
 
 export type ConsolidatedEnv=AdminEnv&{CONSOLIDATED_PORTAL?:string;CSM_CONSOLIDATED?:Fetcher};
-export const consolidationEnabled=(env:ConsolidatedEnv)=>env.ENVIRONMENT==='test'&&env.CONSOLIDATED_PORTAL==='enabled';
+export const consolidationEnabled=(env:ConsolidatedEnv)=>['test','production'].includes(env.ENVIRONMENT||'')&&env.CONSOLIDATED_PORTAL==='enabled';
 // Existing HS tools keep their handlers and write to the original table. Reads
 // use the HS ministry view so central CSM/partner entries cannot leak into HS.
 export function hsFinanceDatabase(db:D1Database):D1Database {
@@ -15,7 +15,7 @@ export function hsFinanceDatabase(db:D1Database):D1Database {
  },batch:(statements:object[])=>db.batch(statements.map(s=>{const statement=unwrap.get(s);if(!statement)throw Error('Foreign statement in HS scope');return statement;}))} as unknown as D1Database;
 }
 export async function consolidatedIdentity(request:Request,env:ConsolidatedEnv):Promise<Response>{
- if(!consolidationEnabled(env))return adminJson({error:'Consolidated test portal is not enabled.'},503);
+ if(!consolidationEnabled(env))return adminJson({error:'Consolidated portal is not enabled.'},503);
  return actorContext.run({portal:'hs'},async()=>{
   try{
    const path=new URL(request.url).pathname;
@@ -52,7 +52,7 @@ export class ConsolidatedIdentity extends WorkerEntrypoint<ConsolidatedEnv>{asyn
 
 export async function consolidatedCsmProxy(request:Request,env:ConsolidatedEnv,path:string):Promise<Response>{
  try{
-  if(!consolidationEnabled(env)||!env.CSM_CONSOLIDATED)throw new AdminError(503,'CONSOLIDATION_DISABLED','The consolidated test service is unavailable.');
+  if(!consolidationEnabled(env)||!env.CSM_CONSOLIDATED)throw new AdminError(503,'CONSOLIDATION_DISABLED','The consolidated CSM service is unavailable.');
   const session=await authenticate(new Request(new URL('/api/interest/admin/session',request.url),{headers:request.headers}),env,!['GET','HEAD'].includes(request.method));
   const raw=await env.DB.prepare('SELECT * FROM mmt_users WHERE id=?').bind(session.user_id).first<MmtIdentity>();
   if(!raw||!hasPortal(raw,'csm')||raw.must_change_password)throw new AdminError(403,'ACCESS_DENIED','CSM access is required.');
@@ -60,7 +60,7 @@ export async function consolidatedCsmProxy(request:Request,env:ConsolidatedEnv,p
   // Login, logout and account mutation are handled by the single HS authority.
   if(suffix!=='/session'&&!/^\/(transactions|donors|distribution|paypal|personal-gifts|settings|bank-transfers|data|attachments|artifacts|invoices|invoice-assets|invoice-profiles|records|trips|donation-splits)(\/|$)/.test(suffix))throw new AdminError(404,'NOT_FOUND','Use the shared account controls.');
   if(!['GET','HEAD'].includes(request.method)&&request.headers.get('origin')!==new URL(request.url).origin)throw new AdminError(403,'ORIGIN_REJECTED','Use the consolidated portal to save changes.');
-  const url=new URL(request.url);url.hostname='csm-test.internal';url.pathname='/api/admin'+suffix;
+  const url=new URL(request.url);url.hostname='csm-consolidated.internal';url.pathname='/api/admin'+suffix;
   const headers=new Headers(request.headers);headers.delete('authorization');headers.delete('host');
   headers.set('cookie',(headers.get('cookie')||'').split(';').map(c=>c.trim()).filter(c=>c.startsWith('hs_admin_session=')).map(c=>c.replace(/^hs_admin_session=/,'cs_admin_session=')).join('; '));
   const response=await env.CSM_CONSOLIDATED.fetch(new Request(url,{method:request.method,headers,...(['GET','HEAD'].includes(request.method)?{}:{body:request.body})}));
