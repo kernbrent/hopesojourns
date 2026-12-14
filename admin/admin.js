@@ -485,6 +485,7 @@ function consumeAdminNavigationIntent() {
 
 function showDashboard(session) {
   window.MmtUser=session.user;
+  if(session.user?.consolidated_portal&&!session.user.memberships?.hs?.enabled&&!session.user.must_change_password){location.href='/admin/csm/';return;}
   if(!document.querySelector('script[data-mmt-session]')){const script=document.createElement('script');script.src='/admin/mmt-session.js?v=2026-11-16.outreach1';script.dataset.mmtSession='true';document.head.append(script);}
   if(session.user?.must_change_password){location.href="/admin/account/#password";return;}
   if(session.user?.volunteer_only){location.href="/admin/volunteer/";return;}

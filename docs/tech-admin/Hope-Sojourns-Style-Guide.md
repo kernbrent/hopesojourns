@@ -1,8 +1,14 @@
 # Hope Sojourns website style guide
 
-Version 4.142
+Version 4.143
 
-Last reviewed: December 3, 2026
+Last reviewed: December 14, 2026
+
+## Consolidated ministry navigation and finances
+
+The test portal uses one shared sidebar with three top-level expandable sections: CSM, Hope Sojourns, and Ministry Finances. Preserve every existing ministry tool beneath its section, including nested HS groups. Keep My profile and sign-out common. Open the active section and its ancestors; keep native details/summary keyboard behavior, visible focus and a mobile Show menu control. CSM pages use the shared palette; their original color literals and conflicting palette overrides are converted to existing tokens. No new brand colors are introduced.
+
+Ministry Finances uses a restrained forest, cream and gold layout with a visible test-and-bank-off banner, four summary cards, ministry/type/year/search filters and an overflow table. Show gross, fees and net as distinct currency columns, with source, payment method and reference. Identify partner funds and unassigned entries in text as well as color. New entry, assignment, correction, void and bank-review dialogs use labeled controls, explanations of what is recorded, revision-safe saves, error status text and restored focus. Preserve whole logos and responsive spacing. The partner view explains that payouts record money already sent and do not move money or send email. Legacy CSM tools retain their original layouts within the common sidebar.
 
 ## Public game presentation
 
@@ -1077,6 +1083,8 @@ The silent opening is an approximately 11-second, full-screen game preview: dest
 On phones, keep the visuals and controls inside the available viewport, including compact landscape layouts and safe-area insets. Reduced motion shows a still overview with Play now instead of an auto-advancing animation. Show the opener at most once per Central-time day on a browser, and bypass it if either mode has an unfinished journey. Watch the opening in Help replays it without resetting the game or clearing typed text. Replay and Skip must leave the saved question clock intact.
 
 ## Revision history
+
+- December 14, 2026 — Version 4.143. Added the isolated consolidated CSM/HS portal, shared navigation and ministry finances pilot. Test-only release; production unchanged.
 
 - December 3, 2026 — Version 4.142. Recorded published captioned Athens videos and the public Biblillion presentation for the authorized test and production release.
 

@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="stylesheet" href="/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'">
+  <title>Personally received gifts | Christian Steps Ministries</title>
+  <link rel="stylesheet" href="../admin.css?v=20260923.2">
+  <link rel="stylesheet" href="../portal-navigation.css?v=20260924.1">
+  <link rel="stylesheet" href="personal-gifts.css?v=20260923.4">
+  
+  <script src="personal-gifts.js?v=20261106.1" defer></script>
+<link rel="stylesheet" href="/admin/mmt-navigation.css?v=2026-12-14.consolidated1"><script src="/admin/mmt-navigation.js?v=2026-12-14.consolidated1" defer></script><script src="/admin/csm-navigation.js?v=2026-12-14.consolidated1" defer></script></head>
+<body>
+  <div class="csm-portal-shell">
+    <aside class="csm-portal-sidebar" aria-label="Christian Steps administration">
+      <a class="csm-portal-brand" href="/admin/csm/" aria-label="Christian Steps admin portal">
+        <img src="../logo.png" alt="">
+        <span><strong>Christian Steps</strong><small>Admin Portal</small></span>
+      </a>
+      <p class="csm-nav-label">Ministry management</p>
+      <nav class="header-actions csm-portal-nav" aria-label="Admin navigation">
+        <a href="/admin/csm/"><span class="csm-nav-mark">D</span>Dashboard</a>
+        <a href="/admin/csm/#/giving"><span class="csm-nav-mark">G</span>Giving activity</a>
+        <a href="/admin/csm/personal-gifts/" aria-current="page"><span class="csm-nav-mark">P</span>Personally received gifts</a>
+        <a href="/admin/csm/ledger/"><span class="csm-nav-mark">F</span>Finances &amp; ledger</a>
+        <a href="process.html"><span class="csm-nav-mark">H</span>Gift instructions</a>
+      </nav>
+    </aside>
+    <div class="csm-portal-workspace">
+      <main class="main-content">
+        <section class="page-heading">
+          <div>
+            <p class="eyebrow">Christian Steps Ministries — Hope Sojourns</p>
+            <h1>Personally received gifts</h1>
+            <p>Record the original donor first. Keep the person holding the funds and the later bank transfer separate.</p>
+          </div>
+          <button id="refresh" type="button" class="secondary-button">Refresh</button>
+        </section>
+        <p id="status" role="status" aria-live="polite"></p>
+        <div id="workspace" hidden>
+          <section class="panel">
+            <h2>Original donor and gift</h2>
+            <p>Search Hope Sojourns contacts. If the donor is missing, <a href="/admin/ministry/#people" target="_blank" rel="noopener">add the contact in HS</a>, then search again. HS contact access is required.</p>
+            <form id="search-form" class="filter-bar">
+              <fieldset class="donor-search-fields">
+                <legend>Search by</legend>
+                <label><input type="radio" name="searchField" value="email" checked>Email</label>
+                <label><input type="radio" name="searchField" value="name">Name</label>
+                <label><input type="radio" name="searchField" value="phone">Phone number</label>
+              </fieldset>
+              <label><span id="search-label">Donor email</span><input id="search" type="search" minlength="2" maxlength="100" required></label>
+              <button type="submit">Search contacts</button>
+            </form>
+            <form id="gift-form" class="stack-form">
+              <label>Original donor<select name="donorId" id="donors" required><option value="">Search and select the giver</option></select></label>
+              <label>Received by / funds held by<input name="receivedBy" value="Brent Kern" maxlength="160" required></label>
+              <label>Payment method<select name="method"><option>Personal Venmo</option><option>Personal Zelle</option><option>Personal PayPal</option></select></label>
+              <label>Original gift date<input type="date" name="giftDate" required></label>
+              <label>Original gift amount<input name="amount" type="number" min="0.01" step="0.01" max="10000000" required></label>
+              <label>Original transaction reference<input name="reference" maxlength="160"></label>
+              <p>If there is no reference, save the gift and attach its original screenshot before sending to HS.</p>
+              <label>Designation or trip<input name="designation" value="Hope Sojourns" maxlength="200" required></label>
+              <label>Gift purpose and donor's instructions<textarea name="note" maxlength="2000"></textarea></label>
+              <label class="checkbox-row"><input type="checkbox" name="ministryGiftConfirmed" required>This payment was intended as a ministry gift, not a personal gift to the holder.</label>
+              <button type="submit" class="primary-button">Save original gift</button>
+            </form>
+          </section>
+          <section class="panel">
+            <div class="section-heading"><h2>Gift reconciliation</h2><button id="export" type="button">Download reconciliation CSV</button></div>
+            <p>Gifts − fees − approved expenses − cleared bank transfers = funds still held. These records and HS entries represent the same gifts; do not add them together as two donations.</p>
+            <p id="totals"></p>
+            <div id="gifts"></div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+  <dialog id="gift-error-dialog" aria-labelledby="gift-error-title" aria-describedby="gift-error-message" closedby="closerequest">
+    <form method="dialog" class="dialog-content">
+      <h2 id="gift-error-title">Please review this entry</h2>
+      <p id="gift-error-message"></p>
+      <div class="dialog-actions"><button type="submit" autofocus>Review entry</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

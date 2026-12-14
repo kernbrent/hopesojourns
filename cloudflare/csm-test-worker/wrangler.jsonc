@@ -1,0 +1,13 @@
+{
+  "$schema": "../interest-worker/node_modules/wrangler/config-schema.json",
+  "name": "hope-sojourns-csm-consolidated-test",
+  "main": "index.ts",
+  "compatibility_date": "2026-08-23",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": {"ENVIRONMENT":"test","SHARED_SIGNIN":"enabled","ALLOWED_ORIGINS":"https://test.hopesojourns.com,https://hopesojourns-test.pages.dev,http://localhost:*,http://127.0.0.1:*","DISPLAY_TIME_ZONE":"America/Chicago"},
+  "d1_databases": [{"binding":"TEST_DB","database_name":"hope-sojourns-forms-test-copy-20260923","database_id":"35fd6f33-1c36-4f62-8509-af68647366a2"}],
+  "r2_buckets": [{"binding":"LEDGER_ATTACHMENTS","bucket_name":"hope-sojourns-csm-attachments-test"}],
+  "services": [{"binding":"IDENTITY","service":"hope-sojourns-interest-test","entrypoint":"ConsolidatedIdentity"}]
+}

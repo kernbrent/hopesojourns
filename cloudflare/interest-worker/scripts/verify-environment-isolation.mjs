@@ -87,7 +87,16 @@ assert(productionOriginList.includes("https://www.hopesojourns.com"), "productio
 
 console.log("Verified isolated test and production Workers, routes, origins, D1 databases, and private R2 receipt and guide buckets.");
 
-assert(!testEnvironment.services?.length, "test must not bind production services");
+assert(testEnvironment.services?.every(s=>s.binding==='CSM_CONSOLIDATED'&&s.service==='hope-sojourns-csm-consolidated-test'), "test must bind only the isolated consolidated CSM service");
+assert(!productionEnvironment.vars.CONSOLIDATED_PORTAL, "consolidation is authorized for test only");
 assert(testEnvironment.vars.SHARED_SIGNIN === "disabled", "test shared sign-in must stay disabled");
 assert(testEnvironment.vars.EMAIL_DELIVERY_MODE === "capture" && testEnvironment.vars.MMT_EMAIL_DELIVERY_MODE === "capture", "test mail must stay captured");
 assert(testEnvironment.vars.HS_PORTAL_ORIGIN === "https://test.hopesojourns.com", "test account links must stay on test");
+const csmTest=JSON.parse(await readFile(path.join(projectDirectory,'../csm-test-worker/wrangler.jsonc'),'utf8'));
+assert(csmTest.name==='hope-sojourns-csm-consolidated-test'&&csmTest.vars.ENVIRONMENT==='test', 'the consolidated CSM Worker must remain test-only');
+assert(!csmTest.routes?.length&&!csmTest.workers_dev&&!csmTest.preview_urls,'the CSM backend must have no public endpoint');
+assert(csmTest.d1_databases?.length===1&&csmTest.d1_databases[0].database_id===testDatabase.database_id,'CSM test must use only the isolated HS test database');
+assert(csmTest.r2_buckets?.length===1&&csmTest.r2_buckets[0].bucket_name==='hope-sojourns-csm-attachments-test','CSM test uploads must remain isolated');
+assert(csmTest.services?.length===1&&csmTest.services[0].service==='hope-sojourns-interest-test'&&csmTest.services[0].entrypoint==='ConsolidatedIdentity','CSM test must bind only the private test identity authority');
+assert(!csmTest.secrets&&!Object.keys(csmTest.vars).some(k=>/PAYPAL|SECRET|TOKEN|RESEND/.test(k)),'CSM test must not configure live-provider credentials');
+console.log('Verified the private consolidated CSM service, test identity, namespaced test database and separate upload bucket.');

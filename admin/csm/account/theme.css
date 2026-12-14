@@ -1,0 +1,72 @@
+:root {
+  /* Core neutrals */
+               /* var(--ink) */
+  
+             /* var(--muted) */
+             /* var(--cream) */
+  
+             /* var(--paper) */
+  
+  --var(--white): var(--white);           /* var(--white) */
+  --var(--white)-rgb: 255, 255, 255;
+  --var(--forest-deep)-rgb: 0, 0, 0;       /* shadows only */
+
+  /* Brand colors */
+            /* var(--forest) */
+  
+       /* var(--forest-dark) */
+  
+       /* var(--forest-deep) */
+  
+              /* var(--gold) */
+  
+        /* var(--gold-light) */
+  
+             /* var(--coral) */
+  
+        /* var(--coral-dark) */
+
+  /* Reusable tints and illustrated accents */
+       /* var(--forest-wash) */
+  
+       /* var(--forest-soft) */
+  
+              /* var(--sage) */
+         /* var(--gold-wash) */
+         /* var(--gold-soft) */
+  
+          /* var(--gold-ink) */
+        /* var(--coral-wash) */
+        /* var(--coral-soft) */
+  
+
+  /* Functional colors: reserved for system feedback */
+           /* var(--success) */
+      /* var(--success-wash) */
+              /* var(--info) */
+         /* var(--info-wash) */
+           /* var(--warning) */
+             /* var(--error) */
+  
+
+  /* Semantic aliases for all current and future pages */
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  
+  font-family: "Segoe UI", Aptos, system-ui, -apple-system, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  scroll-behavior: smooth;
+}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;color:var(--ink);background:var(--cream)}a{color:var(--deep-green)}button,input,select,textarea{font:inherit}button{cursor:pointer}button,input,select,textarea{padding:.6rem;border:1px solid var(--gold);border-radius:.4rem}dialog{max-width:720px;width:calc(100% - 2rem);max-height:90vh;background:var(--cream);color:var(--ink)}fieldset{margin-block:1rem}small{display:block}
+.skip-link{position:absolute;left:-10000px}.skip-link:focus{position:fixed;left:1rem;top:1rem;background:var(--paper);padding:1rem;z-index:10}

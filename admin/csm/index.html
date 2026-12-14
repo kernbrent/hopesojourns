@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="stylesheet" href="/styles.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'">
+  <title>Christian Steps Admin Portal</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon.png?v=20260831.1">
+  <link rel="apple-touch-icon" href="favicon.png?v=20260831.1">
+  <link rel="stylesheet" href="admin.css?v=20261019.3">
+  <link rel="stylesheet" href="portal-navigation.css?v=20260924.1">
+  <link rel="stylesheet" href="dashboard.css?v=20260926.1">
+  
+<link rel="stylesheet" href="/admin/mmt-navigation.css?v=2026-12-14.consolidated1"><script src="/admin/mmt-navigation.js?v=2026-12-14.consolidated1" defer></script><script src="/admin/csm-navigation.js?v=2026-12-14.consolidated1" defer></script></head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <section id="login-view" class="login-shell" aria-labelledby="login-title">
+    <div class="login-card">
+      <img class="login-logo" src="logo.png" alt="Christian Steps Ministries">
+      <p class="eyebrow">Private administration</p>
+      <h1 id="login-title">Admin Portal</h1>
+      <p class="muted">Sign in to review giving activity and prepare donor records.</p>
+      <form id="login-form" class="stack-form">
+        <label for="login-user-id">User ID</label>
+        <input id="login-user-id" name="userId" type="text" autocomplete="username" required maxlength="64" autofocus>
+        <label for="login-password">Password</label>
+        <div class="password-field">
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="256">
+          <button class="text-button password-toggle" type="button" data-password-target="login-password">Show</button>
+        </div>
+        <label class="checkbox-row">
+          <input id="remember-me" name="rememberMe" type="checkbox">
+          <span>Keep me signed in on this computer</span>
+        </label>
+        <button class="primary-button full-button" type="submit">Sign in</button>
+        <p id="login-message" class="form-message" role="alert" aria-live="polite"></p>
+      </form><p><a href="/admin/access/#request">Request access</a> &middot; <a href="/admin/access/#forgot">Forgot password</a></p>
+    </div>
+  </section>
+
+  <div id="portal-view" class="portal csm-portal-shell" hidden>
+    <aside class="csm-portal-sidebar" aria-label="Christian Steps administration">
+      <a class="csm-portal-brand" href="/admin/csm/" aria-label="Christian Steps admin portal">
+        <img src="logo.png" alt="">
+        <span><strong>Christian Steps</strong><small>Admin Portal</small></span>
+      </a>
+      <p class="csm-nav-label">Ministry management</p>
+      <nav class="header-actions csm-portal-nav" aria-label="Admin navigation">
+        <a id="dashboard-nav-link" href="/admin/csm/" aria-current="page"><span class="csm-nav-mark">D</span>Dashboard</a>
+        <a id="giving-nav-link" href="#/giving"><span class="csm-nav-mark">G</span>Giving activity</a>
+        <a id="personal-gifts-nav-link" href="/admin/csm/personal-gifts/"><span class="csm-nav-mark">P</span>Personally received gifts</a>
+        <a href="/admin/csm/ledger/"><span class="csm-nav-mark">F</span>Finances &amp; ledger</a>
+        <a id="gift-instructions-nav-link" href="/admin/csm/personal-gifts/process.html"><span class="csm-nav-mark">H</span>Gift instructions</a>
+      </nav>
+      <div class="csm-portal-sidebar-footer">
+        <button id="change-password-button" type="button">Change password</button>
+        <button id="sign-out-button" type="button">Sign out</button>
+      </div>
+    </aside>
+
+    <div class="csm-portal-workspace">
+      <main id="main-content" class="main-content">
+      <section id="dashboard-view" class="csm-dashboard" aria-labelledby="dashboard-title">
+        <div class="dashboard-hero">
+          <div>
+            <p class="eyebrow">Christian Steps Ministries · Command center</p>
+            <h1 id="dashboard-title">One mission. Three ministry views.</h1>
+            <p>See what CSM has received, what needs routing, and where each ministry’s work continues.</p>
+          </div>
+          <div class="dashboard-hero-actions">
+            <button id="dashboard-refresh-button" class="secondary-button" type="button">Refresh dashboard</button>
+            <button id="dashboard-sync-button" class="primary-button" type="button" data-giving-access>Pull PayPal activity</button>
+          </div>
+        </div>
+        <p id="dashboard-status" class="dashboard-status" role="status" aria-live="polite">Loading CSM records…</p>
+        <section class="dashboard-panel" data-finance-access aria-labelledby="checking-title">
+          <div class="dashboard-panel-heading"><div><p class="eyebrow">One checking account</p><h2 id="checking-title">Shared checking balance</h2></div><button id="checking-edit" type="button" class="secondary-button">Set opening balance</button></div>
+          <p>Christian Steps Ministries and its Hope Sojourns DBA share this account. The allocations below divide the same balance; they are not separate bank accounts.</p>
+          <p id="checking-status" role="status">No checking balance has been entered.</p>
+          <div class="dashboard-kpis checking-kpis">
+            <article class="dashboard-kpi"><span>Total checking balance</span><strong id="checking-total">—</strong><small>Last reconciled bank balance</small></article>
+            <article class="dashboard-kpi"><span>Allocated to Christian Steps</span><strong id="checking-csm">—</strong></article>
+            <article class="dashboard-kpi"><span>Allocated to Hope Sojourns</span><strong id="checking-hs">—</strong></article>
+            <article class="dashboard-kpi"><span>Other held funds</span><strong id="checking-other">—</strong><small>For example, partner funds held in checking</small></article>
+            <article class="dashboard-kpi"><span>Not yet allocated</span><strong id="checking-unallocated">—</strong></article>
+          </div>
+          <p class="muted">This is a dated balance you reconcile with the bank. It does not automatically change when income, expenses, PayPal activity, or approvals are recorded. PayPal wallet balances and personally held funds are separate.</p>
+          <details><summary>Balance and allocation history</summary><ul id="checking-history"></ul></details>
+        </section>
+
+        <div class="dashboard-section-heading"><div><p class="eyebrow">At a glance</p><h2>CSM stewardship</h2></div><span id="dashboard-year">Current year</span></div>
+        <div class="dashboard-kpis">
+          <article class="dashboard-kpi"><span>CSM + HS recorded receipts</span><strong id="dashboard-receipts">—</strong><small id="dashboard-receipts-description">PayPal contributions plus manual CSM ledger payments; before PayPal fees.</small></article>
+          <article class="dashboard-kpi" data-finance-access><span>Recorded operating outflow</span><strong id="dashboard-outflow">—</strong><small>CSM, HS, and shared ledger expenses plus PayPal contribution fees.</small></article>
+          <article class="dashboard-kpi" data-finance-access><span>Due to Josh Beyond Borders</span><strong id="dashboard-jbb-due">—</strong><small>All-time PayPal pass-through receipts less disbursements; not CSM income.</small></article>
+          <article class="dashboard-kpi dashboard-kpi-attention" data-giving-access><span>Giving assignments to review</span><strong id="dashboard-unassigned">—</strong><small>Unassigned payment records across all years; review their status before routing.</small></article>
+        </div>
+        <div class="dashboard-section-heading"><div><p class="eyebrow">Program view</p><h2>Three distinct responsibilities</h2></div><a href="#/giving" data-giving-access>Open giving activity →</a></div>
+        <div class="dashboard-programs">
+          <article class="dashboard-program"><div class="program-top"><span class="program-mark">CSM</span><span>Parent ministry</span></div><h3>Christian Steps</h3><strong id="dashboard-csm-received">—</strong><p id="dashboard-csm-description">PayPal contributions and direct payments recorded to CSM.</p><div class="program-foot"><span data-finance-access>Ledger expenses <b id="dashboard-csm-expenses">—</b></span><a href="/admin/csm/ledger/#/income" data-finance-access>Open records →</a></div></article>
+          <article class="dashboard-program dashboard-program-hope"><div class="program-top"><span class="program-mark">HS</span><span>Ministry program</span></div><h3>Hope Sojourns</h3><strong id="dashboard-hs-received">—</strong><p id="dashboard-hs-description">PayPal contributions and direct payments recorded to HS in CSM’s ledger.</p><div class="program-foot"><span data-finance-access>Ledger expenses <b id="dashboard-hs-expenses">—</b></span><a href="/admin/ministry/">Open HS portal →</a></div></article>
+          <article class="dashboard-program dashboard-program-jbb"><div class="program-top"><span class="program-mark">JBB</span><span>Partner funds</span></div><h3>Josh Beyond Borders</h3><strong id="dashboard-jbb-received">—</strong><p id="dashboard-jbb-description">PayPal funds handled for JBB. These are pass-through funds, not CSM revenue.</p><div class="program-foot"><span data-finance-access>Sent onward <b id="dashboard-jbb-sent">—</b></span><a href="/admin/ministry-finances/#partners">Open JBB portal →</a></div></article>
+        </div>
+        <div class="dashboard-lower">
+          <section class="dashboard-panel" aria-labelledby="dashboard-work-title"><div class="dashboard-panel-heading"><div><p class="eyebrow">Next actions</p><h2 id="dashboard-work-title">Keep gifts moving</h2></div><a href="#/giving" data-giving-access>Review giving →</a></div><div class="dashboard-task" data-giving-access><span class="task-icon">1</span><div><strong>Assign payments</strong><p>Review <b id="dashboard-unassigned-detail">—</b> unassigned payment records before routing.</p></div><a href="#/giving?product=Unassigned">Review →</a></div><div class="dashboard-task" data-giving-access><span class="task-icon">2</span><div><strong>Check delivery status</strong><p><b id="dashboard-delivery-failures">—</b> recent sends need attention.</p></div><a href="#/giving">Open →</a></div><div class="dashboard-task" data-finance-access><span class="task-icon">3</span><div><strong>Record direct gifts</strong><p>Enter HS gifts in Giving activity. Add income in the ledger is for Christian Steps.</p></div><a href="/admin/csm/ledger/#/income">Income →</a></div></section>
+          <section class="dashboard-panel" aria-labelledby="dashboard-tools-title"><div class="dashboard-panel-heading"><div><p class="eyebrow">Workspaces</p><h2 id="dashboard-tools-title">Go straight to the work</h2></div></div><div class="dashboard-tools"><a href="#/giving" data-giving-access><strong>Giving activity</strong><span>Assign PayPal gifts and send HS or JBB records for review.</span></a><a href="/admin/csm/personal-gifts/" data-giving-access><strong>Personally received gifts</strong><span>Record and settle gifts received outside PayPal.</span></a><a href="/admin/csm/ledger/" data-finance-access><strong>Finances &amp; ledger</strong><span>Income, expenses, invoices, reports, and supporting files.</span></a><a href="/admin/csm/personal-gifts/process.html" data-giving-access><strong>Gift instructions</strong><span>Follow the transfer and reconciliation workflow.</span></a></div></section>
+        </div>
+        <p class="dashboard-scope">The shared checking section is a dated bank reconciliation. The other figures summarize CSM-controlled activity, not a combined total of separate HS/JBB databases. Personally received gifts and HS/JBB portal records are not added again to the CSM ledger figures.</p>
+      </section>
+      <div id="giving-view" hidden>
+      <section class="page-heading">
+        <div>
+          <p class="eyebrow">Ministry giving records</p>
+          <h1>Giving activity</h1>
+          <p id="sync-status" class="muted">PayPal has not been synchronized yet.</p>
+        </div>
+        <div class="action-group">
+          <button id="sync-button" class="primary-button" type="button">Pull recent PayPal activity</button>
+          <button id="add-gift-button" class="primary-button" type="button">Add gift</button>
+          <a id="personal-gifts-button" class="secondary-button" href="/admin/csm/personal-gifts/">Personally received gifts</a>
+          <button id="more-actions-button" class="secondary-button" type="button" aria-expanded="false" aria-controls="more-actions-menu">More actions</button>
+          <div id="more-actions-menu" class="action-menu" hidden>
+            <button id="full-sync-button" type="button">Refresh full available history</button>
+            <button id="record-bank-transfer-button" type="button">Record PayPal-to-bank transfer</button>
+            <button id="download-workbook-button" type="button">Download Excel workbook</button>
+            <button id="open-letters-button" type="button">Generate giving letters</button>
+          </div>
+        </div>
+      </section>
+
+      <div class="giving-workflow" aria-label="Giving routing steps">
+        <div><span>1</span><strong>Pull PayPal</strong><small>Bring current transactions into CSM.</small></div>
+        <div><span>2</span><strong>Assign the ministry</strong><small>CSM, Hope Sojourns, or Josh Beyond Borders.</small></div>
+        <div><span>3</span><strong>Send for review</strong><small>HS and JBB receive a record; CSM gifts remain in CSM. No money moves.</small></div>
+      </div>
+
+      <section aria-labelledby="giving-summary-title">
+        <div class="section-heading compact-heading">
+          <div>
+            <h2 id="giving-summary-title"><span id="summary-year">Current year</span> giving</h2>
+            <p class="muted">These figures summarize PayPal donations, recorded personal gifts, and direct Hope Sojourns donations in Giving activity. Smaller figures show payments sent to another account.</p>
+          </div>
+        </div>
+        <div class="summary-grid">
+          <article class="summary-card hope-card"><span>Hope Sojourns</span><small class="summary-gross-label">Gross donations received</small><strong id="summary-hope">$0.00</strong><small class="summary-counts" id="summary-hope-counts">0 donations · 0 givers</small><small class="summary-sent">Sent to another account: <b id="summary-hope-sent">$0.00</b></small></article>
+          <article class="summary-card jbb-card"><span>Josh Beyond Borders</span><small class="summary-gross-label">Gross donations received</small><strong id="summary-jbb">$0.00</strong><small class="summary-counts" id="summary-jbb-counts">0 donations · 0 givers</small><small class="summary-sent">Sent to another account: <b id="summary-jbb-sent">$0.00</b></small></article>
+          <article class="summary-card cs-card"><span>Christian Steps</span><small class="summary-gross-label">Gross donations received</small><strong id="summary-cs">$0.00</strong><small class="summary-counts" id="summary-cs-counts">0 donations · 0 givers</small><small class="summary-sent">Sent to another account: <b id="summary-cs-sent">$0.00</b></small></article>
+          <article class="summary-card total-card"><span>All ministry activity</span><small class="summary-gross-label">Gross donations received</small><strong id="summary-total">$0.00</strong><small class="summary-counts" id="summary-total-counts">0 donations · 0 givers</small><small class="summary-sent">Sent to another account: <b id="summary-total-sent">$0.00</b></small></article>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="transaction-list-title">
+        <div class="section-heading">
+          <div><h2 id="transaction-list-title">Giving activity</h2><p id="record-count" class="muted">0 records</p><p class="muted">PayPal payments, personal gifts, and direct Hope Sojourns donations appear here. Their bookkeeping records are in <a href="/admin/csm/ledger/#/income">Ledger → Income</a>; send HS gifts for review from Giving activity. Sending a record does not move money.</p></div>
+          <div class="distribution-actions"><button id="refresh-activity-button" class="secondary-button" type="button">Refresh activity</button><span id="distribution-selection-count" class="muted">0 selected</span><button id="send-selected-button" class="primary-button" type="button" disabled>Send selected for review</button></div>
+        </div>
+        <form id="filter-form" class="filter-bar">
+          <label class="search-field"><span class="sr-only">Search transactions</span><input id="filter-search" name="search" type="search" placeholder="Search donor, email, item, or ID"></label>
+          <label><span>Activity</span><select id="filter-activity" name="activity"><option value="all" selected>All giving activity</option><option value="payments">Payments</option><option value="personal">Personally received gifts</option><option value="bank_transfers">Bank transfers</option><option value="holds">PayPal holds</option></select></label>
+          <label><span>Product</span><select id="filter-product" name="product"><option value="">All products</option><option value="HopeSojourns">Hope Sojourns</option><option value="JoshBeyondBorders">Josh Beyond Borders</option><option value="ChristianSteps">Christian Steps</option><option value="Unassigned">Needs review</option></select></label>
+          <label><span>Direction</span><select id="filter-direction" name="direction"><option value="">Received and sent</option><option value="received">Received</option><option value="sent">Sent</option></select></label>
+          <label><span>Year</span><select id="filter-year" name="year"><option value="">All years</option></select></label>
+          <button class="secondary-button filter-button" type="submit">Apply filters</button>
+          <button id="clear-filters-button" class="text-button filter-button" type="button">Clear</button>
+        </form>
+        <div id="giving-table-scroll" class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th scope="col"><input id="select-all-distributions" class="row-checkbox" type="checkbox" aria-label="Select all eligible transactions on this page"></th><th scope="col">Date</th><th scope="col">Activity</th><th scope="col">Display Name</th><th scope="col">Product</th><th scope="col">Designation / item</th><th scope="col">Payment / settlement status</th><th scope="col">Recipient status</th><th scope="col" class="number-cell">Gross</th><th scope="col" class="number-cell">Fee</th><th scope="col" class="number-cell">Net</th></tr></thead>
+            <tbody id="transaction-body"></tbody>
+          </table>
+          <div id="empty-transactions" class="empty-state" hidden><h3>No transactions found</h3><p>Try clearing a filter, record a personally received gift, or pull the latest PayPal activity.</p></div>
+        </div>
+        <div class="pagination"><button id="previous-page-button" class="secondary-button" type="button">Previous</button><span id="page-status">Page 1 of 1</span><button id="next-page-button" class="secondary-button" type="button">Next</button></div>
+      </section>
+      </div>
+      </main>
+    </div>
+  </div>
+
+  <div id="giving-floating-scroll" class="giving-floating-scroll" role="region" aria-label="Scroll giving activity horizontally" aria-controls="giving-table-scroll" tabindex="0" hidden><div aria-hidden="true"></div></div>
+
+  <dialog closedby="closerequest" id="letters-dialog" class="wide-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close giving letters">×</button></form>
+    <div class="dialog-content">
+      <p class="eyebrow">Annual donor records</p>
+      <h2>Giving letters</h2>
+      <p class="muted">Review donor names and mailing addresses before creating letters. The supplied Christian Steps template is used without changing its design.</p>
+      <div class="letter-toolbar">
+        <label>Giving year <select id="letter-year"></select></label>
+        <label class="search-field"><span class="sr-only">Search donors</span><input id="letter-search" type="search" placeholder="Search donors"></label>
+        <button id="load-donors-button" class="secondary-button" type="button">Load donors</button>
+      </div>
+      <div id="donor-message" class="notice" aria-live="polite"></div>
+      <div class="table-wrap donor-table-wrap">
+        <table class="data-table">
+          <thead><tr><th scope="col"><input id="select-all-donors" type="checkbox" aria-label="Select all donors"></th><th scope="col">Donor</th><th scope="col">Mailing address</th><th scope="col">Gifts</th><th scope="col" class="number-cell">Annual total</th><th scope="col">Email</th></tr></thead>
+          <tbody id="donor-body"></tbody>
+        </table>
+      </div>
+      <div class="dialog-actions"><span id="donor-selection-count" class="muted">0 donors selected</span><button id="generate-letters-button" class="primary-button" type="button">Generate selected letters</button></div>
+    </div>
+  </dialog>
+
+  <dialog closedby="closerequest" id="email-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close email assistant">×</button></form>
+    <div class="dialog-content">
+      <p class="eyebrow">Email assistant</p><h2>Email giving letter</h2><p>First download the donor's giving letter, then attach it in your email program.</p>
+      <dl class="email-preview"><div><dt>To</dt><dd id="email-to"></dd></div><div><dt>Subject</dt><dd id="email-subject"></dd></div></dl>
+      <p id="email-message" class="form-message" role="status"></p>
+      <div class="dialog-actions"><button id="copy-email-button" class="secondary-button" type="button">Copy formatted email</button><button id="open-email-button" class="primary-button" type="button">Open email program</button></div>
+    </div>
+  </dialog>
+
+  <dialog closedby="closerequest" id="password-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close password form">×</button></form>
+    <div class="dialog-content">
+      <p class="eyebrow">Account security</p><h2>Change password</h2>
+      <form id="password-form" class="stack-form">
+        <label for="current-password">Current password</label><input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required maxlength="256">
+        <label for="new-password">New password</label><input id="new-password" name="newPassword" type="password" autocomplete="new-password" required minlength="12" maxlength="256">
+        <p class="field-help">Use at least 12 characters with three of: lowercase, uppercase, number, or symbol.</p>
+        <label for="confirm-password">Confirm new password</label><input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" required maxlength="256">
+        <p id="password-message" class="form-message" role="alert"></p><button class="primary-button" type="submit">Save new password</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog closedby="closerequest" id="bank-transfer-dialog">
+    <form method="dialog" class="dialog-close-form"><button class="icon-button" aria-label="Close bank transfer form">×</button></form>
+    <div class="dialog-content">
+      <p class="eyebrow">Reconciliation fallback</p>
+      <h2>Record a PayPal-to-bank transfer</h2>
+      <p class="muted">Use this when PayPal has not supplied the withdrawal through Transaction Search. It is recorded as a transfer—not a donation or expense. If the transfer later imports with the same PayPal transaction ID, it updates this record instead of creating a duplicate.</p>
+      <form id="bank-transfer-form" class="stack-form">
+        <label for="bank-transfer-ministry">Ministry</label>
+        <select id="bank-transfer-ministry" name="product" required><option value="HopeSojourns">Hope Sojourns</option><option value="ChristianSteps">Christian Steps</option></select>
+        <label for="bank-transfer-date">Transfer date and time</label>
+        <input id="bank-transfer-date" name="transactionDate" type="datetime-local" required>
+        <label for="bank-transfer-amount">Amount transferred</label>
+        <input id="bank-transfer-amount" name="amount" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" required>
+        <label for="bank-transfer-paypal-id">PayPal transaction ID <small>(recommended when available)</small></label>
+        <input id="bank-transfer-paypal-id" name="paypalTransactionId" type="text" maxlength="128" autocomplete="off">
+        <p class="field-help">Using PayPal’s transaction ID prevents a later import from creating a duplicate.</p>
+        <label for="bank-transfer-note">Note <small>(optional)</small></label>
+        <textarea id="bank-transfer-note" name="note" maxlength="1000" rows="3" placeholder="For example: Hope Sojourns funds moved from PayPal to the shared bank account"></textarea>
+        <p id="bank-transfer-message" class="form-message" role="alert"></p>
+        <button class="primary-button" type="submit">Save transfer</button>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="checking-dialog" aria-labelledby="checking-dialog-title"><div class="dialog-content">
+    <div class="section-heading"><h2 id="checking-dialog-title">Set shared checking balance</h2><button id="checking-close" type="button" class="secondary-button">Close</button></div>
+    <p>Enter the full bank balance and how it is allocated. An opening balance records money already in the account; it is not new income or a new donation. Enter 0 for an allocation with no funds.</p>
+    <form id="checking-form" class="stack-form">
+      <label>Balance as of<input name="asOfDate" type="date" required></label>
+      <label>Total checking balance<input name="total" type="number" min="0" max="999999999.99" step="0.01" required></label>
+      <label>Allocated to Christian Steps<input name="csm" type="number" min="0" max="999999999.99" step="0.01" required></label>
+      <label>Allocated to Hope Sojourns<input name="hs" type="number" min="0" max="999999999.99" step="0.01" required></label>
+      <label>Other held funds (optional)<input name="other" type="number" min="0" max="999999999.99" step="0.01"></label>
+      <button id="checking-remainder" type="button" class="secondary-button">Allocate remaining balance to Christian Steps</button>
+      <p id="checking-form-remainder" role="status"></p>
+      <label>Reconciliation note (optional)<textarea name="note" rows="3" maxlength="2000"></textarea></label>
+      <label class="checkbox-row"><input name="confirmed" type="checkbox" required>I checked the bank balance and allocations as of this date.</label>
+      <p>This saves a balance snapshot. It does not create income, move money, or automatically reconcile future transactions.</p>
+      <p id="checking-message" class="form-message" role="alert"></p>
+      <button id="checking-save" type="submit" class="primary-button">Save balance and allocations</button>
+    </form>
+  </div></dialog>
+
+  <dialog id="manual-gift-dialog" aria-labelledby="manual-gift-title">
+    <div class="dialog-content">
+      <div class="section-heading"><h2 id="manual-gift-title">Add gift</h2><button id="manual-gift-close" type="button" class="secondary-button">Close</button></div>
+      <p id="manual-gift-progress" role="status">Step 1 of 3: Who gave?</p>
+      <form id="manual-gift-form" class="stack-form">
+        <fieldset data-gift-step="1"><legend>Who gave?</legend>
+          <label>Find an existing donor<input id="manual-donor-search" type="search" placeholder="Search by name or email" maxlength="100"></label>
+          <button id="manual-donor-search-button" type="button" class="secondary-button">Search donors</button>
+          <label>Possible matches<select id="manual-donor-matches"><option value="">Enter donor details below</option></select></label>
+          <p class="field-help">Choose a match or enter a new donor here. Hope Sojourns reviews possible duplicates before approval.</p>
+          <label>First name<input name="firstName" autocomplete="given-name" maxlength="80" required></label>
+          <label>Last name<input name="lastName" autocomplete="family-name" maxlength="80" required></label>
+          <label>Email (if available)<input name="email" type="email" autocomplete="email" maxlength="254"></label>
+        </fieldset>
+        <fieldset data-gift-step="2" hidden><legend>What was received?</legend>
+          <p>Ministry: Hope Sojourns</p>
+          <label>Payment method<select name="method"><option>Check</option><option>Cash</option><option>Bank transfer</option><option>CSM Zelle</option><option>CSM Venmo</option><option>CSM PayPal</option><option>Personal Venmo</option><option>Personal Zelle</option><option>Personal PayPal</option></select></label>
+          <label>Original gift date<input name="giftDate" type="date" required></label>
+          <label>Gift amount<input name="amount" type="number" min="0.01" max="10000000" step="0.01" required></label>
+          <label>Payment reference / check number<input name="reference" maxlength="160"></label>
+          <label>Designation or trip<input name="designation" value="Hope Sojourns" maxlength="200" required></label>
+          <label>Donor instructions or note<textarea name="note" maxlength="2000" rows="3"></textarea></label>
+          <div id="manual-gift-holder" hidden><label>Received by / funds held by<input name="receivedBy" value="Brent Kern" maxlength="160"></label><p>Personally held gifts need a selected Hope Sojourns contact. After saving, record the cleared transfer and supporting evidence in Gift details before sending for approval.</p></div>
+        </fieldset>
+        <fieldset data-gift-step="3" hidden><legend>Review and submit</legend>
+          <p id="manual-gift-review"></p>
+          <label class="checkbox-row"><input name="ministryGiftConfirmed" type="checkbox" required>This payment was intended as a ministry gift.</label>
+          <label class="checkbox-row"><input name="confirmUniqueSource" type="checkbox" required>This gift has not already been recorded in PayPal, Giving activity, or the ledger.</label>
+          <label class="checkbox-row" id="manual-gift-received-label"><input name="directReceived" type="checkbox">CSM received this payment directly; these funds are not held in a personal account.</label>
+          <p id="manual-gift-submit-help">Submit sends the gift record to the same Hope Sojourns approval inbox as PayPal. It does not move money.</p>
+        </fieldset>
+        <p id="manual-gift-message" class="form-message" role="alert" aria-live="polite"></p>
+        <div class="action-group"><button id="manual-gift-back" type="button" class="secondary-button" hidden>Back</button><button id="manual-gift-next" type="button" class="primary-button">Next</button><button id="manual-gift-submit" type="submit" class="primary-button" hidden>Save and submit for review</button></div>
+      </form>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div id="loading-overlay" class="loading-overlay" hidden><div class="loading-card"><span class="spinner" aria-hidden="true"></span><strong id="loading-label">Working…</strong></div></div>
+  <script src="vendor/exceljs-4.4.0.min.js?v=20260831.1" defer></script>
+  <script src="office-package.js?v=20260831.1" defer></script>
+  <script src="email-tools.js?v=20260831.1" defer></script>
+  <script src="giving-letters.js?v=20260831.1" defer></script>
+  <script src="dashboard-data.js?v=20260926.1" defer></script>
+  <script src="checking-balance.js?v=20261019.3" defer></script>
+  <script src="manual-gifts.js?v=20261019.2" defer></script>
+  <script src="admin.js?v=20261019.2" defer></script>
+  <script src="giving-scroll.js?v=20260923.6" defer></script>
+</body>
+</html>

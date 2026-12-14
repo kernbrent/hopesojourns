@@ -1,8 +1,26 @@
 # Hope Sojourns developer guide
 
-Version 5.53
+Version 5.54
 
-Last reviewed: December 3, 2026
+Last reviewed: December 14, 2026
+
+## Consolidated CSM and HS test portal
+
+The December 14, 2026 change is authorized for test.hopesojourns.com only. Production remains unchanged. CONSOLIDATED_PORTAL is enabled only in the HS test Worker. The CSM_CONSOLIDATED binding targets hope-sojourns-csm-consolidated-test, whose private IDENTITY binding targets the test Worker's ConsolidatedIdentity entrypoint. The existing cross-domain shared-sign-in flag remains disabled in test. One HS session cookie and CSRF token authorize both mounted applications; the private identity entrypoint validates active CSM membership and the original CSM action permissions. CSM-only members can sign into the test shell without gaining HS permissions. No browser-supplied portal identity is trusted.
+
+tools/prepare-consolidated-portal.mjs snapshots the existing CSM handlers and static admin assets from the sibling christiansteps checkout; normal builds use the checked-in snapshot. The generated admin/csm pages use the same-origin /api/interest/admin/csm proxy and shared navigation. CSM account links use the shared My profile page. Original local-demo mode is disabled. The original CSM finance tools retain their own reports; Ministry Finances is the combined record and report view. Contacts and inboxes retain their original responsibilities for now.
+
+Migration 0079 creates csm_ops_ and csm_books_ table namespaces in the existing isolated HS test D1 database. The CSM D1 adapter rewrites SQL identifiers outside quoted strings and unwraps batch statements; it does not copy live business records. CSM evidence has its own hope-sojourns-csm-attachments-test R2 bucket. No production database, bucket, PayPal credentials, JBB service, live email provider, or delivery service is bound to the CSM test Worker. Live PayPal sync and distribution actions are explicitly disabled. Do not attach production credentials to this pilot.
+
+Migration 0080 supplies ministry_finance_programs, assignments, history, bank rows and matches, plus a union view over existing HS ledger records, paid CSM income, CSM expenses, completed USD PayPal records, and personally received gifts. Approved CSM-to-HS source references are excluded from the CSM side to avoid counting the corresponding HS gift twice. Unpaid CSM invoices are not cash income. New shared transactions use the existing ledger_entries table with assignment metadata written atomically before the entry. The HS database facade reads hs_visible_ledger_entries; donor statements use its scoped donation_gifts view. CSM, partner, unassigned and voided records are excluded from HS-only tools. Existing CSM invoice, mileage, client, file and bookkeeping tools remain available under CSM.
+
+src/ministry-finances.ts serves /admin/ministry-finances and its entries, assignment, details, void, history, programs, bank and CSV export routes. Organization administrators can review all ministries, partners and unassigned entries. Other finance readers/editors see only their CSM or HS ministry entitlements. Writes require session, CSRF, same-origin requests and server permissions. Assignments and corrections require a reason and revision check. Trip-linked, source-delivered or restricted gifts cannot be silently reassigned. Native corrections and voids retain history; linked source records must be corrected in their original tool. Bank-matched records cannot be changed or voided until their match is removed.
+
+Partner receipts track gross, fees and net; payouts and refunds reduce net funds held and remain separate from CSM/HS operating activity. Transactional balance guards prevent a new payout or shared-ledger correction from overdrawing recorded partner funds. Internal transfers do not count as gifts or partner income. Bank CSV import places at most 100 validated rows into review without creating income. Stable account/date/description/amount/occurrence identities skip exact repeats; identical legitimate deposits need review. Matching one bank row to one or several existing entries requires an exact signed total and prohibits matching an entry twice. Reopening a match removes its links atomically. USD is the pilot's supported currency; other currencies stay in their source tool.
+
+Capital One is not connected to the portal. Brent's existing Plaid connection in ChatGPT does not provision website credentials, and its private account data is not part of the test build. Connect or import live bank data only upon Brent's explicit request. Paid Plaid Transactions normally has subscription billing, so on-demand imports do not imply that a retained connection has no monthly cost. Confirm applicable pricing and trial eligibility before enabling a website connection.
+
+Validate with npm run check, npm test, npm run validate:environments, both relevant test dry deployments, Check-Color-Palette.ps1 and the allowlisted site builder. tools/start-consolidated-preview.cjs provides persistent synthetic SQLite review at localhost:4196; it blocks external fetches. tools/check-consolidated-portal.cjs checks shared navigation, real local CSM API use, transactions, partner balances and mobile layout. Deploy only the test Worker, isolated CSM service and hopesojourns-test Pages project for this pilot. Apply the same migrations nowhere else without separate authorization. Do not commit or push as part of the test deployment.
 
 ## Public Biblillion release
 
@@ -1624,6 +1642,8 @@ The browser-local hs-biblillion-opening-v1 value records the most recent America
 The test builder, static preview and isolated referral-preview allowlists include opening.js and opening.css. Normal builds still exclude Biblillion. Existing browser checks dismiss the preview in fresh contexts so their assertions continue to exercise gameplay; the dedicated tools/check-biblillion-opening.cjs checks the complete sequence, pause/skip/automatic finish, daily suppression, unfinished bypass, manual replay with preserved timer/input, reduced motion, small portrait/landscape layouts and blocked storage. tools/biblillion-opening.test.mjs verifies the policy, timeline boundaries and real example scores. Browser tooling uses the currently bundled Playwright runtime. No backend behavior changes; validate existing game regressions, mobile/Safari-style checks, static references and the palette before release. Authorized commit, push and test-only deployment after validation.
 
 ## Revision history
+
+- December 14, 2026 — Version 5.54. Added the isolated consolidated CSM/HS portal, shared navigation and ministry finances pilot. Test-only release; production unchanged.
 
 - December 3, 2026 — Version 5.53. Connected nine public Athens interviews with timed captions, added YouTube preview mode, and documented the authorized Biblillion production build, routes, isolated migrations and bounded provider configuration.
 

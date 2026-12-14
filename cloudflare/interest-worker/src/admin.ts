@@ -65,6 +65,8 @@ export type AdminEnv = Omit<Env, "SHARED_SIGNIN" | "ENVIRONMENT" | "EMAIL_DELIVE
   SHARED_SIGNIN?:string;
   HS_PORTAL_ORIGIN?:string;
   CSM_PORTAL_ORIGIN?:string;
+  CONSOLIDATED_PORTAL?:string;
+  CSM_CONSOLIDATED?:Fetcher;
   ADMIN_PASSWORD?: string;
   ADMIN_SESSION_SECRET?: string;
   EMAIL?: SendEmail;
@@ -658,6 +660,7 @@ function sessionCookie(token: string, maxAgeSeconds: number | null): string {
   return `hs_admin_session=${token}; Path=/api/interest/admin${persistence}; HttpOnly; Secure; SameSite=Strict`;
 }
 
+function loginPortalAccess(user:MmtIdentity,env:AdminEnv){return hasPortal(user,currentPortal())||env.ENVIRONMENT==='test'&&env.CONSOLIDATED_PORTAL==='enabled'&&currentPortal()==='hs'&&hasPortal(user,'csm');}
 export async function authenticate(request: Request, env: AdminEnv, requireCsrf = false): Promise<AdminSessionRow> {
   const token = cookieValue(request, "hs_admin_session");
   if (!token || !/^[A-Za-z0-9_-]{40,100}$/.test(token)) {
@@ -680,7 +683,7 @@ export async function authenticate(request: Request, env: AdminEnv, requireCsrf 
     }
   }
   const user=await env.DB.prepare('SELECT * FROM mmt_users WHERE id=?').bind(session.user_id).first<MmtIdentity>();
-  if(!user||!hasPortal(user,currentPortal()))throw new AdminError(401,'AUTH_REQUIRED','Sign in to continue.');
+  if(!user||!loginPortalAccess(user,env))throw new AdminError(401,'AUTH_REQUIRED','Sign in to continue.');
   session.user=effectiveUser(user);
   const path=new URL(request.url).pathname.replace(/^\/api\/interest/,'');
   if(user.must_change_password&&!['/admin/password','/admin/session','/admin/logout'].includes(path))throw new AdminError(403,'PASSWORD_CHANGE_REQUIRED','Change your temporary password before continuing.');
@@ -745,7 +748,7 @@ async function login(request: Request, env: AdminEnv): Promise<Response> {
   const username=typeof body.username==='string'?body.username.trim().toLowerCase():'';
   const reserved=await reserveLoginAttempts(request,env,username.slice(0,60));
   const user=await env.DB.prepare('SELECT * FROM mmt_users WHERE username=?').bind(username).first<MmtIdentity>();
-  if (!submittedPassword || submittedPassword.length > 256 || !user || !hasPortal(user,currentPortal()) || !(await verifyUserPassword(env,user.id,submittedPassword))) {
+  if (!submittedPassword || submittedPassword.length > 256 || !user || !loginPortalAccess(user,env) || !(await verifyUserPassword(env,user.id,submittedPassword))) {
     console.warn(JSON.stringify({ event: "admin_login_failed" }));
     throw new AdminError(401, "INVALID_CREDENTIALS", "The user name or password is incorrect.");
   }

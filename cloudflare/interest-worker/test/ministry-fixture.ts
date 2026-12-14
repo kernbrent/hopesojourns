@@ -19,7 +19,7 @@ export async function ministryFixture(through?:string,options?:{databasePath?:st
   bind(...values:unknown[]){this.values=values as (string|number|null)[];return this;}
   async first(){return sqlite.prepare(this.sql).get(...this.values)??null;}
   async all(){return {results:sqlite.prepare(this.sql).all(...this.values),success:true,meta:{}};}
-  async run(){const result=sqlite.prepare(this.sql).run(...this.values);return {success:true,meta:{changes:Number(result.changes)},results:[]};}
+  async run(){const statement=sqlite.prepare(this.sql);if(statement.columns().length)return {success:true,meta:{changes:0},results:statement.all(...this.values)};const result=statement.run(...this.values);return {success:true,meta:{changes:Number(result.changes)},results:[]};}
  }
  const files=new Map<string,Uint8Array>();
  const guides=new Map<string,string>([['mmt-user-guide.html','<!doctype html><title>MMT user guide</title><h2>Table of contents</h2><h2 id="index">Index</h2>']]);
