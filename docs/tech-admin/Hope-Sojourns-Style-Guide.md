@@ -1,10 +1,12 @@
 # Hope Sojourns website style guide
 
-Version 4.143
+Version 4.144
 
-Last reviewed: December 14, 2026
+Last reviewed: December 16, 2026
 
 ## Consolidated ministry navigation and finances
+
+Use the shared finance tables, compact headings and existing dialogs for the Grants view. Keep requested, awarded, received and outstanding in separate columns, use text labels with visible keyboard focus, and scroll the table internally on small screens. Do not depend on color alone to show status.
 
 The test portal uses one shared sidebar with three top-level expandable sections: CSM, Hope Sojourns, and Ministry Finances. Preserve every existing ministry tool beneath its section, including nested HS groups. Keep My profile and sign-out common. Open the active section and its ancestors; keep native details/summary keyboard behavior, visible focus and a mobile Show menu control. CSM pages use the shared palette; their original color literals and conflicting palette overrides are converted to existing tokens. No new brand colors are introduced.
 

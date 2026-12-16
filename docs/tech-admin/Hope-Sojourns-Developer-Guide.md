@@ -1,8 +1,8 @@
 # Hope Sojourns developer guide
 
-Version 5.55
+Version 5.56
 
-Last reviewed: December 14, 2026
+Last reviewed: December 16, 2026
 
 ## Consolidated CSM and HS portal
 
@@ -1995,3 +1995,7 @@ Restored the production homepage, navigation, and stylesheet to approved design 
 ### Traveler portal trip selection — September 21, 2026
 
 Portal restoration requires trip-matched sessions. Admin links include trip and login IDs; mismatches show login. Sign-in verifies the trip and updates the URL. Tests cover session matches and mismatches, custom IDs, and direct visits.
+## Shared grant subledger (local preview; not released)
+The Grants tab is delivered by admin/ministry-finances/finances.js and the consolidated /api/interest/admin/ministry-finances/grants routes. Migration 0082 adds grant metadata and gross-credit associations; it seeds no data. Existing finance portal-and-ministry scope, origin, CSRF and session checks apply. A tracked grant may never itself post income. Explicit receipt recording batches one ledger row, one grant credit, and audit history. Explicit linking changes no ledger amounts. The original reference and entry key are unique; transfer rows are rejected. Do not use a payout as an installment, and confirm any conditional grant accounting with the ministry's finance owner.
+
+Before authorized deployment: rebase onto the currently deployed consolidated revision, regenerate and render both technical Word guides and the private MMT user guide, refresh the user guide page references, sync the guides, verify color palette, Worker types, full tests and both dry runs. Verify existing live Worker and Pages destinations. Back up/inspect schema and apply 0082 separately on isolated test and production databases; never copy data across. Release the same code to test and production only after explicit approval and successful isolated test release. Never commit the private guide or draft grant details.
