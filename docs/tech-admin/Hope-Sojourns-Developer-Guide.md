@@ -1,6 +1,6 @@
 # Hope Sojourns developer guide
 
-Version 5.56
+Version 5.57
 
 Last reviewed: December 16, 2026
 
@@ -1999,3 +1999,9 @@ Portal restoration requires trip-matched sessions. Admin links include trip and 
 The Grants tab is delivered by admin/ministry-finances/finances.js and the consolidated /api/interest/admin/ministry-finances/grants routes. Migration 0082 adds grant metadata and gross-credit associations; it seeds no data. Existing finance portal-and-ministry scope, origin, CSRF and session checks apply. A tracked grant may never itself post income. Explicit receipt recording batches one ledger row, one grant credit, and audit history. Explicit linking changes no ledger amounts. The original reference and entry key are unique; transfer rows are rejected. Do not use a payout as an installment, and confirm any conditional grant accounting with the ministry's finance owner.
 
 Before authorized deployment: rebase onto the currently deployed consolidated revision, regenerate and render both technical Word guides and the private MMT user guide, refresh the user guide page references, sync the guides, verify color palette, Worker types, full tests and both dry runs. Verify existing live Worker and Pages destinations. Back up/inspect schema and apply 0082 separately on isolated test and production databases; never copy data across. Release the same code to test and production only after explicit approval and successful isolated test release. Never commit the private guide or draft grant details.
+
+## Scoped grant People links and supporting files
+
+Migration 0083 adds a nullable People foreign key and per-grant attachment metadata without modifying existing contact labels or grant balances. Only users with Hope Sojourns People access can search or link canonical People; creating requires edit access and uses the existing audited contact creation pipeline after matching normalized email, phone and exact name. Existing labels are preserved when an unauthorized editor updates unrelated fields. This does not create a second contacts store.
+
+Grant file list, upload and download are separate authenticated routes. Each lookup verifies ministry scope and requires the exact grant ID; uploads further require grant-edit permission, original same-origin CSRF protection, the existing size and signature validation, and the grant’s 50-file cap. Private R2 storage shares the environment-isolated receipt bucket but uses a distinct grant prefix; object keys never leave the API. Responses force download, disable sniffing and caching, and do not send HTML inline. A failed metadata write deletes the just-created object. No existing grants or files are seeded by deployment.
