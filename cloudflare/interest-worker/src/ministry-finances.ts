@@ -1,3 +1,4 @@
+import {grantDocuments,grantPeople,grantPeoplePermission,resolveGrantContact} from './grant-support';
 import {AdminError,adminJson,authenticate,auditStatement,readAdminJson,type AdminEnv} from './admin';
 import {effectiveUser,hasPortal,type MmtIdentity} from './mmt-permissions';
 import {consolidationEnabled} from './consolidated-portal';
@@ -148,22 +149,33 @@ async function bank(request:Request,env:AdminEnv,a:Access,path:string){
 }
 async function grants(request:Request,env:AdminEnv,a:Access,path:string){
  const root=base+'/grants';
+ if(path===root+'/contacts')return await grantPeople(request,env,a);
+ const evidence=path.match(/\/grants\/([a-f0-9-]{36})\/documents(?:\/([a-f0-9-]{36}))?$/i);
+ if(evidence)return await grantDocuments(request,env,a,evidence[1]!,evidence[2]);
  if(request.method==='GET'&&path===root){
  const rows=await env.DB.prepare(`SELECT g.*, COALESCE((SELECT SUM(credit_cents) FROM ministry_grant_receipts WHERE grant_id=g.id),0) AS received_cents,(SELECT json_group_array(json_object('key',entry_key,'gross',credit_cents,'net',recorded_net_cents)) FROM ministry_grant_receipts WHERE grant_id=g.id) AS applied_receipts FROM ministry_grants g WHERE ${a.scope} ORDER BY name LIMIT 500`).all();
  const programs=await env.DB.prepare("SELECT code,name FROM ministry_finance_programs WHERE active=1 AND code IN ('HS','CSM')"+(a.all?'':" AND code IN ("+[...(a.hs?["'HS'"]:[]),...(a.csm?["'CSM'"]:[])].join(',')+")")+" ORDER BY code").all();
- return adminJson({grants:rows.results,programs:programs.results,canEdit:a.allEdit||a.hsEdit||a.csmEdit});
+ return adminJson({grants:rows.results,programs:programs.results,canEdit:a.allEdit||a.hsEdit||a.csmEdit,editablePrograms:[...(a.allEdit||a.hsEdit?['HS']:[]),...(a.allEdit||a.csmEdit?['CSM']:[])],canLinkContacts:grantPeoplePermission(a),canCreateContacts:grantPeoplePermission(a,true)&&(a.allEdit||a.hsEdit||a.csmEdit)});
  }
  if(request.method==='POST'&&path===root || request.method==='PUT'&&/^\/admin\/ministry-finances\/grants\/[0-9a-f-]{36}$/.test(path)){
  const b=await readAdminJson(request),p=await program(env,b.program,a);
  if(!['HS','CSM'].includes(p.code))throw new AdminError(422,'INVALID_PROGRAM','Choose Christian Steps or Hope Sojourns.');
  const status=line(b.status,20,true);if(!['draft','submitted','awarded','declined','closed'].includes(status))throw new AdminError(422,'INVALID_STATUS','Choose a grant status.');
  const url=line(b.documentsUrl,1500);if(url){let u:URL;try{u=new URL(url);}catch{throw new AdminError(422,'INVALID_URL','Use a private HTTPS document link.');}if(u.protocol!=='https:'||u.username||u.password)throw new AdminError(422,'INVALID_URL','Use a private HTTPS document link.');}
- const value=[p.code,line(b.name,180,true),line(b.funder,180,true),line(b.contact,300),url,status,b.submittedDate?date(b.submittedDate):null,b.awardDate?date(b.awardDate):null,b.dueDate?date(b.dueDate):null,cents(b.requestedCents),cents(b.awardCents??0,true),line(b.notes,2000)];
+ let contactName=line(b.contact,300);
+ const value=[p.code,line(b.name,180,true),line(b.funder,180,true),contactName,url,status,b.submittedDate?date(b.submittedDate):null,b.awardDate?date(b.awardDate):null,b.dueDate?date(b.dueDate):null,cents(b.requestedCents),cents(b.awardCents??0,true),line(b.notes,2000)];
  const id=request.method==='POST'?crypto.randomUUID():path.split('/').at(-1)!;
- const existing=request.method==='PUT'?await env.DB.prepare(`SELECT program,revision FROM ministry_grants WHERE id=? AND (${a.scope})`).bind(id).first<{program:string;revision:number}>():null;
+ const existing=request.method==='PUT'?await env.DB.prepare(`SELECT program,revision,contact_person_id,contact FROM ministry_grants WHERE id=? AND (${a.scope})`).bind(id).first<{program:string;revision:number;contact_person_id:string|null;contact:string}>():null;
  if(request.method==='PUT'&&!existing)throw new AdminError(404,'NOT_FOUND','Grant not found.');
  if(existing){await program(env,existing.program,a);if(existing.program!==p.code||b.revision!==existing.revision)throw new AdminError(409,'GRANT_CHANGED','Grant ministry cannot change. Refresh before saving.');}
- const stmt=existing?env.DB.prepare('UPDATE ministry_grants SET program=?,name=?,funder=?,contact=?,documents_url=?,status=?,submitted_date=?,award_date=?,due_date=?,requested_cents=?,award_cents=?,notes=?,revision=revision+1 WHERE id=? AND revision=?').bind(...value,id,existing.revision):env.DB.prepare('INSERT INTO ministry_grants(program,name,funder,contact,documents_url,status,submitted_date,award_date,due_date,requested_cents,award_cents,notes,id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...value,id);
+ let personId=existing?.contact_person_id??null;
+ if(b.contactPersonId!==undefined&&b.contactPersonId!==personId){
+  if(b.contactPersonId===null||b.contactPersonId===''){if(!grantPeoplePermission(a))throw new AdminError(403,'PEOPLE_ACCESS','Hope Sojourns People access is required to unlink a contact.');personId=null;}
+  else {const person=await resolveGrantContact(env,a,b.contactPersonId);personId=person.id;contactName=person.name;}
+ }
+ if(personId&&personId===existing?.contact_person_id)contactName=existing.contact;
+ value[3]=contactName;
+ const stmt=existing?env.DB.prepare('UPDATE ministry_grants SET program=?,name=?,funder=?,contact=?,documents_url=?,status=?,submitted_date=?,award_date=?,due_date=?,requested_cents=?,award_cents=?,notes=?,contact_person_id=?,revision=revision+1 WHERE id=? AND revision=?').bind(...value,personId,id,existing.revision):env.DB.prepare('INSERT INTO ministry_grants(program,name,funder,contact,documents_url,status,submitted_date,award_date,due_date,requested_cents,award_cents,notes,contact_person_id,id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...value,personId,id);
  try{await transaction(env,[...(existing?[env.DB.prepare('INSERT INTO ministry_finance_guards SELECT CASE WHEN EXISTS(SELECT 1 FROM ministry_grants WHERE id=? AND revision=?) THEN 1 ELSE 0 END').bind(id,existing.revision)]:[]),stmt,history(env,'grant:'+id,existing?'grant_updated':'grant_added',{status},a.raw.id)]);}
  catch(e){if(e instanceof Error&&e.message.includes('grant award below'))throw new AdminError(409,'CREDIT_PROTECTED','Award and status must preserve recorded payments.');throw e;}
  return adminJson({id},existing?200:201);

@@ -162,8 +162,8 @@ async function budgetReview(request:Request,env:AdminEnv,tripId:string) {
  return adminJson({updated:changes.length});
 }
 
-const MAX_DOCUMENT_BYTES=10*1024*1024;
-async function limitedForm(request:Request) {
+export const MAX_DOCUMENT_BYTES=10*1024*1024;
+export async function limitedForm(request:Request) {
  const reader=request.body?.getReader();if(!reader)throw new AdminError(422,'FILE_REQUIRED','Choose a document.');
  const chunks:Uint8Array[]=[];let size=0;
  while(true){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>MAX_DOCUMENT_BYTES+128*1024){await reader.cancel();throw new AdminError(413,'FILE_TOO_LARGE','Use a document smaller than 10 MB.');}chunks.push(value);}

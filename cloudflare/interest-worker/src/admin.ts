@@ -1276,7 +1276,7 @@ function contactRelationStatements(env: AdminEnv, personId: string, input: Conta
   ];
 }
 
-async function createContact(request: Request, env: AdminEnv): Promise<Response> {
+export async function createContact(request: Request, env: AdminEnv): Promise<Response> {
   await authenticate(request, env, true);
   const input = contactInput(await readAdminJson(request));
   await validateContactTrips(env, input.tripIds);
