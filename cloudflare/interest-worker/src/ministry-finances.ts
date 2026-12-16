@@ -150,7 +150,8 @@ async function grants(request:Request,env:AdminEnv,a:Access,path:string){
  const root=base+'/grants';
  if(request.method==='GET'&&path===root){
  const rows=await env.DB.prepare(`SELECT g.*, COALESCE((SELECT SUM(credit_cents) FROM ministry_grant_receipts WHERE grant_id=g.id),0) AS received_cents,(SELECT json_group_array(json_object('key',entry_key,'gross',credit_cents,'net',recorded_net_cents)) FROM ministry_grant_receipts WHERE grant_id=g.id) AS applied_receipts FROM ministry_grants g WHERE ${a.scope} ORDER BY name LIMIT 500`).all();
- return adminJson({grants:rows.results});
+ const programs=await env.DB.prepare("SELECT code,name FROM ministry_finance_programs WHERE active=1 AND code IN ('HS','CSM')"+(a.all?'':" AND code IN ("+[...(a.hs?["'HS'"]:[]),...(a.csm?["'CSM'"]:[])].join(',')+")")+" ORDER BY code").all();
+ return adminJson({grants:rows.results,programs:programs.results,canEdit:a.allEdit||a.hsEdit||a.csmEdit});
  }
  if(request.method==='POST'&&path===root || request.method==='PUT'&&/^\/admin\/ministry-finances\/grants\/[0-9a-f-]{36}$/.test(path)){
  const b=await readAdminJson(request),p=await program(env,b.program,a);

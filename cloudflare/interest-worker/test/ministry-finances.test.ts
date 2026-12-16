@@ -20,3 +20,16 @@ describe('consolidated ministry finances',()=>{
  it('includes CSM legacy paid income once while excluding unpaid invoices',async()=>{const f=await fixture();f.sqlite.exec("INSERT INTO csm_books_income(id,income_date,payer_name,amount,program,payment_status,tax_year,created_at,updated_at) VALUES('income-test','2026-12-14','Legacy donor',150,'ChristianSteps','partial',2026,'2026-12-14','2026-12-14'); INSERT INTO csm_books_income_payments(id,income_id,payment_date,amount,created_at,updated_at) VALUES('payment-test','income-test','2026-12-14',50,'2026-12-14','2026-12-14')");const d=await (await f.run()).json() as any;expect(d.entries).toHaveLength(1);expect(d.entries[0].net_cents).toBe(5000);expect(d.entries[0].program).toBe('CSM');});
  it('keeps zero-fee transfers out of partner balances and requires genuine whole cents',async()=>{const f=await fixture();expect((await f.run('/entries',gift('JBB',{kind:'transfer'}))).status).toBe(201);expect((await (await f.run()).json() as any).partnerBalances[0].held_cents).toBe(0);expect((await f.run('/entries',gift('CSM',{grossCents:12.34}))).status).toBe(422);expect((await f.run('/entries',gift('CSM',{date:'2026-02-30'}))).status).toBe(422);});
 });
+it('exposes scoped Grants on production without enabling the consolidated session flag',async()=>{
+ const f=await fixture();
+ Object.assign(f.env,{ENVIRONMENT:'production',ADMIN_PASSWORD:'SyntheticFixtureOnly!123',ADMIN_SESSION_SECRET:'synthetic-test-only-secret-over-thirty-characters'});
+ const sess=await worker.fetch(new Request('http://localhost:4188/api/interest/admin/session',{headers:f.request().headers}) as any,f.env as any);
+ expect(sess.status).toBe(200);
+ expect((await sess.json() as any).user.consolidated_portal).toBe(false);
+ const ok=await f.run('/grants');
+ expect(ok.status).toBe(200);
+ expect((await ok.json() as any).programs.map((p:any)=>p.code)).toEqual(['CSM','HS']);
+ expect((await worker.fetch(new Request('http://localhost:4188/api/interest/admin/ministry-finances/grants') as any,f.env as any)).status).toBe(401);
+ reviewer(f,{});
+ expect((await f.run('/grants')).status).toBe(403);
+});
