@@ -1,0 +1,28 @@
+import {it,expect} from 'vitest';
+import {ministryFixture} from './ministry-fixture';
+import worker from '../src/index';
+it('tracks independent award and gross eligible receipts with no duplicate ledger income',async()=>{
+ const f=await ministryFixture(),origin='http://localhost:4188';
+ Object.assign(f.env,{ENVIRONMENT:'test',CONSOLIDATED_PORTAL:'enabled',ALLOWED_ORIGINS:origin});
+ const run=(path:string,b?:unknown)=>{const r=f.request('/admin/ministry-finances'+path,b);r.headers.set('Origin',origin);return worker.fetch(r as any,f.env as any);};
+ const a=await run('/grants',{program:'HS',name:'Synthetic',funder:'Test only',status:'awarded',requestedCents:500000,awardCents:750000});
+ expect(a.status).toBe(201);const {id}=await a.json() as any;
+ expect(f.sqlite.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get()?.n).toBe(0);
+ const e=crypto.randomUUID(),p=crypto.randomUUID(),q=crypto.randomUUID();
+ const entry={program:'HS',date:'2026-12-16',name:'Synthetic',method:'PayPal',id:e,kind:'receipt',grossCents:300000,feeCents:3000};
+ expect((await run('/entries',entry)).status).toBe(201);
+ expect((await run('/entries',{...entry,id:p,kind:'transfer',grossCents:297000,feeCents:0})).status).toBe(201);
+ const path='/grants/'+id+'/receipts',link={mode:'link',entryKey:'hs:'+e,evidenceKey:'processor-1',originalReceipt:true};
+ expect((await run(path,link)).status).toBe(200);
+ expect((await run(path,link)).status).toBe(409);
+ expect((await run(path,{...link,entryKey:'hs:'+p,evidenceKey:'payout-1'})).status).toBe(422);
+ expect((await run(path,{...entry,id:q,mode:'record',grossCents:450001,feeCents:0,evidenceKey:'processor-2',originalReceipt:true})).status).toBe(409);
+ expect(f.sqlite.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get()?.n).toBe(2);
+ const info=(await (await run('/grants')).json() as any).grants[0];
+ expect([info.requested_cents,info.award_cents,info.received_cents,info.award_cents-info.received_cents]).toEqual([500000,750000,300000,450000]);
+ expect((await run(path,{...link,mode:'unlink'})).status).toBe(200);
+ expect(f.sqlite.prepare('SELECT COUNT(*) AS n FROM ledger_entries').get()?.n).toBe(2);
+ expect((await run(path,{...entry,id:q,mode:'record',grossCents:100000,feeCents:250,evidenceKey:'new-payment',originalReceipt:true})).status).toBe(201);
+ expect((await run(path,{...entry,id:q,mode:'record',grossCents:100000,feeCents:250,evidenceKey:'new-payment',originalReceipt:true})).status).toBe(200);
+ expect(f.sqlite.prepare('SELECT amount FROM ledger_entries WHERE id=?').get(q)?.amount).toBe(997.5);
+});

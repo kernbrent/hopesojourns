@@ -50,21 +50,27 @@ async function list(request:Request,env:AdminEnv,a:Access){
  ]);
  return adminJson({entries:rows.results,total:total?.count||0,offset,programs:programs.results,summary:summary.results,partnerBalances:balances.results,bankReviewCount:bank?.count||0,canManageAll:a.allEdit,canEdit:a.allEdit||a.hsEdit||a.csmEdit,allMinistries:a.all,bankConnection:{connected:false,mode:'not_connected',message:'Capital One connection is not enabled. It will only be connected when Brent asks.'}});
 }
-async function create(request:Request,env:AdminEnv,a:Access){
- const b=await readAdminJson(request),id=line(b.id,36,true);if(!/^[a-f0-9-]{36}$/i.test(id))throw new AdminError(422,'INVALID_ENTRY','Reload the entry form.');
+async function create(request:Request,env:AdminEnv,a:Access,grant?:{id:string;body:Record<string,unknown>;program:string}){
+ const b:Record<string,unknown>=grant?{...grant.body,kind:'receipt',program:grant.program,charitable:false}:await readAdminJson(request),id=line(b.id,36,true);if(!/^[a-f0-9-]{36}$/i.test(id))throw new AdminError(422,'INVALID_ENTRY','Reload the entry form.');
  const p=await program(env,b.program,a),kind=line(b.kind,30,true);if(!kinds.includes(kind)||kind==='disbursement'&&p.classification!=='partner')throw new AdminError(422,'INVALID_KIND','Choose a valid transaction type for this ministry.');
  if(p.classification==='partner'&&kind==='expense')throw new AdminError(422,'PARTNER_PAYOUT','Use Partner payout for funds sent onward.');
  const gross=cents(b.grossCents),fee=cents(b.feeCents??0,true);if(fee>=gross||kind!=='receipt'&&fee)throw new AdminError(422,'INVALID_FEE','For receipts, fees must be less than gross. Record outgoing fees as a separate expense.');
  const data={id,program:p.code,kind,date:date(b.date),name:line(b.name,180,true),method:line(b.method,60,true),reference:line(b.reference,160),note:line(b.note,2000),restrictionNote:line(b.restrictionNote,1000),gross,fee,personId:line(b.personId,64),charitable:b.charitable===true&&kind==='receipt'&&p.classification!=='partner'};
  if(data.personId){if(!a.raw.is_org_admin&&!a.raw.is_admin&&!['read','edit'].includes(JSON.parse(a.raw.permissions_json||'{}').contacts))throw new AdminError(403,'ACCESS_DENIED','Contact access is required to link a donor.');if(!await env.DB.prepare('SELECT id FROM people WHERE id=?').bind(data.personId).first())throw new AdminError(422,'INVALID_DONOR','Choose an existing donor.');}
  const existing=await env.DB.prepare("SELECT payload_json FROM ministry_finance_history WHERE entry_key=? AND action='created'").bind('hs:'+id).first<{payload_json:string}>();
- if(existing){if(existing.payload_json!==JSON.stringify(data))throw new AdminError(409,'RETRY_CHANGED','This save reference was already used for another entry.');return adminJson({id:'hs:'+id,duplicate:true});}
+ if(existing){if(grant&&!await env.DB.prepare('SELECT 1 FROM ministry_grant_receipts WHERE grant_id=? AND entry_key=?').bind(grant.id,'hs:'+id).first())throw new AdminError(409,'RETRY_CHANGED','Already recorded. Link the existing receipt instead.');if(existing.payload_json!==JSON.stringify(data))throw new AdminError(409,'RETRY_CHANGED','This save reference was already used for another entry.');return adminJson({id:'hs:'+id,duplicate:true});}
  const now=new Date().toISOString(),net=gross-fee,entryType=['expense','disbursement','refund'].includes(kind)?'expense':'income',statements:D1PreparedStatement[]=[];
  if(p.classification==='partner'&&entryType==='expense')statements.push(partnerGuard(env,p.code,-net));
  statements.push(env.DB.prepare('INSERT INTO ministry_finance_assignments(entry_key,program,kind,restriction_note,reason,revision,created_in,updated_at,actor) VALUES(?,?,?,?,?,1,?,?,?)').bind('hs:'+id,p.code,kind,data.restrictionNote,'Initial assignment','consolidated',now,a.raw.id));
  statements.push(env.DB.prepare(`INSERT INTO ledger_entries(id,source_type,import_key,content_fingerprint,transaction_date,entry_type,payment_type,budget_category,amount,name,person_id,note,currency,gross,fee,net,created_by_session_id,created_at,updated_at,transaction_purpose,charitable_amount,check_number,accounting_class)
  VALUES(?,'manual',?,?,?,?,?,'General',?,?,?,?,'USD',?,?,?,?,?,?,'other',?,?,?)`).bind(id,'consolidated:'+id,id,data.date,entryType,data.method,net/100,data.name,data.personId||null,data.note||null,gross/100,fee/100,net/100,a.session.id,now,now,data.charitable?gross/100:0,data.reference||null,kind==='transfer'?'internal_transfer':'operating'));
- statements.push(history(env,'hs:'+id,'created',data,a.raw.id));await transaction(env,statements);
+ statements.push(history(env,'hs:'+id,'created',data,a.raw.id));
+ if(grant){
+  if(b.originalReceipt!==true)throw new AdminError(422,'CHECK_PAYMENT','Confirm this is a received payment not yet recorded.');
+  const ref=line(b.evidenceKey,160,true).toLowerCase();
+  statements.push(env.DB.prepare('INSERT INTO ministry_grant_receipts VALUES(?,?,?,?,?)').bind(grant.id,'hs:'+id,gross,net,ref),history(env,'grant:'+grant.id,'receipt_recorded',{entryKey:'hs:'+id,creditCents:gross},a.raw.id));
+ }
+ try{await transaction(env,statements);}catch(e){if(grant&&e instanceof Error&&/grant award exceeded|grant receipt changed|UNIQUE constraint failed/.test(e.message))throw new AdminError(409,'CHECK_PAYMENT','Payment is already recorded, exceeds the award, or is no longer eligible.');throw e;}
  return adminJson({id:'hs:'+id},201);
 }
 async function assign(request:Request,env:AdminEnv,a:Access,id:string){
@@ -140,9 +146,54 @@ async function bank(request:Request,env:AdminEnv,a:Access,path:string){
  }
  throw new AdminError(404,'NOT_FOUND','Not found.');
 }
+async function grants(request:Request,env:AdminEnv,a:Access,path:string){
+ const root=base+'/grants';
+ if(request.method==='GET'&&path===root){
+ const rows=await env.DB.prepare(`SELECT g.*, COALESCE((SELECT SUM(credit_cents) FROM ministry_grant_receipts WHERE grant_id=g.id),0) AS received_cents,(SELECT json_group_array(json_object('key',entry_key,'gross',credit_cents,'net',recorded_net_cents)) FROM ministry_grant_receipts WHERE grant_id=g.id) AS applied_receipts FROM ministry_grants g WHERE ${a.scope} ORDER BY name LIMIT 500`).all();
+ return adminJson({grants:rows.results});
+ }
+ if(request.method==='POST'&&path===root || request.method==='PUT'&&/^\/admin\/ministry-finances\/grants\/[0-9a-f-]{36}$/.test(path)){
+ const b=await readAdminJson(request),p=await program(env,b.program,a);
+ if(!['HS','CSM'].includes(p.code))throw new AdminError(422,'INVALID_PROGRAM','Choose Christian Steps or Hope Sojourns.');
+ const status=line(b.status,20,true);if(!['draft','submitted','awarded','declined','closed'].includes(status))throw new AdminError(422,'INVALID_STATUS','Choose a grant status.');
+ const url=line(b.documentsUrl,1500);if(url){let u:URL;try{u=new URL(url);}catch{throw new AdminError(422,'INVALID_URL','Use a private HTTPS document link.');}if(u.protocol!=='https:'||u.username||u.password)throw new AdminError(422,'INVALID_URL','Use a private HTTPS document link.');}
+ const value=[p.code,line(b.name,180,true),line(b.funder,180,true),line(b.contact,300),url,status,b.submittedDate?date(b.submittedDate):null,b.awardDate?date(b.awardDate):null,b.dueDate?date(b.dueDate):null,cents(b.requestedCents),cents(b.awardCents??0,true),line(b.notes,2000)];
+ const id=request.method==='POST'?crypto.randomUUID():path.split('/').at(-1)!;
+ const existing=request.method==='PUT'?await env.DB.prepare(`SELECT program,revision FROM ministry_grants WHERE id=? AND (${a.scope})`).bind(id).first<{program:string;revision:number}>():null;
+ if(request.method==='PUT'&&!existing)throw new AdminError(404,'NOT_FOUND','Grant not found.');
+ if(existing){await program(env,existing.program,a);if(existing.program!==p.code||b.revision!==existing.revision)throw new AdminError(409,'GRANT_CHANGED','Grant ministry cannot change. Refresh before saving.');}
+ const stmt=existing?env.DB.prepare('UPDATE ministry_grants SET program=?,name=?,funder=?,contact=?,documents_url=?,status=?,submitted_date=?,award_date=?,due_date=?,requested_cents=?,award_cents=?,notes=?,revision=revision+1 WHERE id=? AND revision=?').bind(...value,id,existing.revision):env.DB.prepare('INSERT INTO ministry_grants(program,name,funder,contact,documents_url,status,submitted_date,award_date,due_date,requested_cents,award_cents,notes,id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(...value,id);
+ try{await transaction(env,[...(existing?[env.DB.prepare('INSERT INTO ministry_finance_guards SELECT CASE WHEN EXISTS(SELECT 1 FROM ministry_grants WHERE id=? AND revision=?) THEN 1 ELSE 0 END').bind(id,existing.revision)]:[]),stmt,history(env,'grant:'+id,existing?'grant_updated':'grant_added',{status},a.raw.id)]);}
+ catch(e){if(e instanceof Error&&e.message.includes('grant award below'))throw new AdminError(409,'CREDIT_PROTECTED','Award and status must preserve recorded payments.');throw e;}
+ return adminJson({id},existing?200:201);
+ }
+ const id=path.match(/\/grants\/([0-9a-f-]{36})\/receipts$/)?.[1];
+ if(id&&request.method==='POST'){
+ const g=await env.DB.prepare(`SELECT program FROM ministry_grants WHERE id=? AND (${a.scope})`).bind(id).first<{program:string}>();if(!g)throw new AdminError(404,'NOT_FOUND','Grant not found.');
+ await program(env,g.program,a);
+ const b=await readAdminJson(request);
+ if(b.mode==='unlink'){
+ const receipt=key(b.entryKey);
+ const found=await env.DB.prepare('SELECT 1 FROM ministry_grant_receipts WHERE grant_id=? AND entry_key=?').bind(id,receipt).first();
+ if(!found)throw new AdminError(404,'NOT_FOUND','Linked payment not found.');
+ await transaction(env,[env.DB.prepare('DELETE FROM ministry_grant_receipts WHERE grant_id=? AND entry_key=?').bind(id,receipt),history(env,'grant:'+id,'receipt_unlinked',{entryKey:receipt},a.raw.id)]);
+ return adminJson({success:true});
+ }
+ if(b.mode==='record')return await create(request,env,a,{id,body:b,program:g.program});
+ if(b.mode!=='link'||b.originalReceipt!==true)throw new AdminError(422,'CHECK_PAYMENT','Confirm this is the original payment, not a bank payout.');
+ const e=await entry(env,key(b.entryKey),a),ref=line(b.evidenceKey,160,true).toLowerCase();
+ if(e.program!==g.program||e.kind!=='receipt'||/\b(paypal transfer|venmo transfer|transfer from paypal|transfer from venmo|payout|settlement)\b/i.test([e.counterparty,e.note,e.method].join(' ')))throw new AdminError(422,'INVALID_RECEIPT','Choose the original receipt for this ministry, not a payout or transfer.');
+ try{await transaction(env,[env.DB.prepare('INSERT INTO ministry_grant_receipts VALUES(?,?,?,?,?)').bind(id,e.entry_key,e.gross_cents,e.net_cents,ref),history(env,'grant:'+id,'receipt_linked',{entryKey:e.entry_key,creditCents:e.gross_cents},a.raw.id)]);}catch(e){if(e instanceof Error&&/grant award exceeded|grant receipt changed|UNIQUE constraint failed/.test(e.message))throw new AdminError(409,'CHECK_PAYMENT','Payment is already linked, exceeds the award, or is no longer eligible.');throw e;}
+ return adminJson({success:true});
+ }
+ throw new AdminError(404,'NOT_FOUND','Not found.');
+}
+
+
 export async function handleMinistryFinances(request:Request,env:AdminEnv,path:string):Promise<Response>{
  try{
   const a=await access(request,env);
+  if(path===base+'/grants'||path.startsWith(base+'/grants/'))return await grants(request,env,a,path);
   if(request.method==='GET'&&path===base)return await list(request,env,a);
   if(request.method==='POST'&&path===base+'/entries')return await create(request,env,a);
   if(path.startsWith(base+'/bank'))return await bank(request,env,a,path);
@@ -158,5 +209,5 @@ export async function handleMinistryFinances(request:Request,env:AdminEnv,path:s
   }
   const m=path.match(/\/entries\/([^/]+)(?:\/(history|details|void))?$/);if(m){const id=key(decodeURIComponent(m[1]!));if(request.method==='PUT'&&!m[2])return await assign(request,env,a,id);if(request.method==='PUT'&&m[2]==='details')return await editNative(request,env,a,id);if(request.method==='POST'&&m[2]==='void')return await editNative(request,env,a,id,true);if(request.method==='GET'&&m[2]==='history'){await entry(env,id,a);const rows=await env.DB.prepare('SELECT action,payload_json,actor,created_at FROM ministry_finance_history WHERE entry_key=? ORDER BY created_at DESC LIMIT 100').bind(id).all();return adminJson({history:rows.results});}}
   throw new AdminError(404,'NOT_FOUND','Not found.');
- }catch(error){if(error instanceof AdminError)return adminJson({error:error.message,code:error.code},error.status);throw error;}
+ }catch(error){if(error instanceof AdminError)return adminJson({error:error.message,code:error.code},error.status);if(error instanceof Error&&error.message.includes('unlink grant payment'))return adminJson({error:'Unlink this payment in the grant tracker before changing the ledger receipt.',code:'GRANT_LINKED'},409);throw error;}
 }
