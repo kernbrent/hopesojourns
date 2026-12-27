@@ -1543,9 +1543,11 @@ function renderCsmCard(message) {
   }
   if(message.personalGift){
     const p=message.personalGift,details=element("section","admin-csm-meta");
-    details.append(csmMeta("Original donor",message.displayName),csmMeta("Method",p.method),csmMeta("Held and transferred by",p.receivedBy),csmMeta("Payment reference",p.reference),csmMeta("Designation",p.designation));
+    details.append(csmMeta("Original donor",message.displayName),csmMeta("Method",p.method),csmMeta("Funds holder",p.receivedBy),csmMeta("Payment reference",p.reference),csmMeta("Designation",p.designation));
+    details.append(csmMeta("Bank settlement",p.reviewOverride?.unsettledCents?"Pending clearance / "+csmMoney(p.reviewOverride.unsettledCents/100)+" unsettled":"Reconciled with recorded cleared transfers, fees or expenses"));
+    if(p.reviewOverride)details.append(csmMeta("Early-forward explanation",p.reviewOverride.reason));
     for(const m of p.movements)details.append(csmMeta(m.kind+" · "+m.date,csmMoney(m.amountCents/100)+" · "+m.description+" · "+m.reference+(m.clearedDate?" · cleared "+m.clearedDate:"")));
-    details.append(element("p","","Original payment and settlement evidence is retained in CSM Personally received gifts. Bank transfers are not additional donations. Approving also records any listed expenses once."));
+    details.append(element("p","","Original payment and settlement evidence is retained in CSM Personally received gifts. Approval recognizes the donor's gift; it does not confirm a bank deposit or move money. Later bank clearance updates this same inbox record and does not create another donation. Any listed expenses are recorded once. No automatic thank-you is sent for personal gifts."));
     card.append(details);
   }
   if(message.ledgerIncome){

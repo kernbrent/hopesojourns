@@ -333,7 +333,7 @@
       const status = document.createElement("span");
       status.className = `status-pill ${transaction.status === "Completed" ? "status-completed" : "status-other"}`;
       status.textContent = transaction.source === 'personal' && transaction.status !== 'Voided'
-        ? transaction.personalLocked ? 'Sent for review' : Number(transaction.remainingCents)===0 ? 'Ready for review' : 'Awaiting settlement'
+        ? transaction.personalLocked ? Number(transaction.remainingCents)>0?'Sent for review / bank pending':'Sent for review / settled' : Number(transaction.remainingCents)===0 ? 'Ready for review' : 'Awaiting settlement'
         : transaction.status;
       statusCell.append(status);
       const deliveryCell = row.insertCell();
@@ -350,12 +350,12 @@
       if(transaction.source === 'personal' && transaction.status !== 'Voided' && !['approved','denied'].includes(deliveryStatus)) {
         const send=document.createElement('button');send.type='button';send.className='secondary-button';
         send.textContent=transaction.personalLocked?'Refresh HS status / retry':'Send to Hope Sojourns';
-        send.disabled=state.givingReadOnly||(!transaction.personalLocked && Number(transaction.remainingCents)!==0);
-        send.title=send.disabled?'Record the cleared bank transfer, fees, or approved expenses in Gift details first.':'Send the gift record for HS review; this does not move money.';
+        send.disabled=state.givingReadOnly;
+        send.title='Send the gift record for HS review; this does not move money. Unsettled gifts require an explanation.';
         send.addEventListener('click',async()=>{
-          if(!global.confirm('Send this original donor’s gift record to Hope Sojourns for review? This does not move money.'))return;
+          let earlyForward=false,earlyForwardReason='';if(!transaction.personalLocked&&Number(transaction.remainingCents)>0){earlyForwardReason=global.prompt('Send before bank clearance? This does not move money or mark it cleared. Explain why (required):');if(!earlyForwardReason?.trim())return;earlyForward=true;}else if(!global.confirm('Send this original donor’s gift record to Hope Sojourns for review? This does not move money.'))return;
           setBusy(true,'Sending gift for review…');
-          try {await api('/personal-gifts/'+transaction.personalGiftId+'/send',{method:'POST',body:{revision:transaction.personalRevision}});await loadTransactions();toast('Hope Sojourns status updated.');}
+          try {await api('/personal-gifts/'+transaction.personalGiftId+'/send',{method:'POST',body:{revision:transaction.personalRevision,earlyForward,earlyForwardReason}});await loadTransactions();toast('Hope Sojourns status updated.');}
           catch(error){toast(error.message,10000);}finally{setBusy(false);}
         });deliveryCell.append(document.createElement('br'),send);
       }

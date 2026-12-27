@@ -1238,6 +1238,56 @@ async function refreshChargeStatus(env: AdminEnv, chargeId: string): Promise<voi
   await env.DB.prepare("UPDATE trip_charges SET status = ?1, updated_at = ?2 WHERE id = ?3").bind(status, new Date().toISOString(), chargeId).run();
 }
 
+
+type LinkablePersonalReceipt={id:string;transaction_date:string;name:string;person_id:string|null;payment_type:string;gross:number;net:number;fee:number;reference:string;note:string|null};
+const LINK_RECEIPT_SELECT=`SELECT l.id,l.transaction_date,l.name,l.person_id,l.payment_type,COALESCE(l.gross,l.amount) AS gross,COALESCE(l.net,l.amount) AS net,COALESCE(l.fee,0) AS fee,json_extract(b.payload_json,'$.personalGift.reference') AS reference,l.note
+ FROM ledger_entries l JOIN financial_transactions f ON f.id=l.financial_transaction_id JOIN csm_distribution_inbox b ON b.id=f.source_inbox_id
+ WHERE l.source_type='csm' AND l.entry_type='income' AND l.accounting_class='operating' AND f.paypal_event_code='PERSONAL_GIFT' AND b.status='approved'
+ AND l.trip_account_id IS NULL AND (l.trip_id IS NULL OR l.trip_id=?1) AND COALESCE(l.gross,l.amount)>0
+ AND NOT EXISTS(SELECT 1 FROM trip_payments p WHERE p.ledger_entry_id=l.id OR p.source_transaction_id='personal-ledger:'||l.id OR (p.external_reference IS NOT NULL AND p.external_reference=json_extract(b.payload_json,'$.personalGift.reference')))
+ AND NOT EXISTS(SELECT 1 FROM finance_invoice_payments p WHERE p.ledger_id=l.id)
+ AND NOT EXISTS(SELECT 1 FROM donation_splits s WHERE s.entry_id=l.id AND json_array_length(s.allocations_json)>0)
+ AND NOT EXISTS(SELECT 1 FROM ministry_grant_receipts r WHERE r.entry_key='hs:'||l.id)`;
+async function linkPersonalReceipt(request:Request,env:AdminEnv,tripId:string,accountId:string):Promise<Response>{
+ const write=request.method==='POST',session=await authenticate(request,env,write);
+ if(!can(session.user,'trips',write)||!can(session.user,'finances',write))throw new AdminError(403,'ACCESS_DENIED','Both trip and finance access are required.');
+ const trip=await requireTrip(env,tripId),account=await requireAccount(env,tripId,accountId);
+ if(write&&account.status!=='active')throw new AdminError(422,'ACCOUNT_INACTIVE','Choose an active traveler account.');
+ if(!write){
+  const rows=await env.DB.prepare(LINK_RECEIPT_SELECT+' ORDER BY l.transaction_date DESC LIMIT 100').bind(tripId).all<LinkablePersonalReceipt>();
+  return adminJson({receipts:rows.results});
+ }
+ const body=await readAdminJson(request),ledgerId=uuid(body.ledgerId,'existing receipt')!;
+ if(body.confirmTravelerPayment!==true)throw new AdminError(422,'CONFIRM_RECEIPT','Confirm the original receipt pays this named traveler, has not already been credited, and is a traveler payment with no charitable amount recorded.');
+ const key='personal-ledger:'+ledgerId;
+ const prior=await env.DB.prepare('SELECT id,trip_id,account_id,ledger_entry_id FROM trip_payments WHERE source_system=\'csm\' AND source_transaction_id=?').bind(key).first<{id:string;trip_id:string;account_id:string;ledger_entry_id:string}>();
+ if(prior){if(prior.trip_id!==tripId||prior.account_id!==accountId||prior.ledger_entry_id!==ledgerId)throw new AdminError(409,'RECEIPT_ALREADY_LINKED','This receipt already funds a different account.');return adminJson({id:prior.id,ledgerEntryId:ledgerId,duplicate:true});}
+ const source=await env.DB.prepare(LINK_RECEIPT_SELECT+' AND l.id=?2').bind(tripId,ledgerId).first<LinkablePersonalReceipt>();
+ if(!source)throw new AdminError(409,'RECEIPT_NOT_ELIGIBLE','This approved receipt is not available or has already been used. Refresh and review.');
+ const amount=roundedMoney(source.gross),method=source.payment_type,payer=source.name,transactionDate=source.transaction_date.slice(0,10);
+ const defaultFunding=source.person_id===account.person_id?'source-traveler-self':'source-external-partner';
+ const fundingSourceId=recordId(body.fundingSourceId||defaultFunding,'funding source',false)!;
+ const funding=await env.DB.prepare("SELECT id FROM trip_funding_sources WHERE id=? AND status='active'").bind(fundingSourceId).first();
+ if(!funding)throw new AdminError(422,'FUNDING_SOURCE_INVALID','Choose an active funding source.');
+ if(fundingSourceId==='source-traveler-self'&&source.person_id!==account.person_id)throw new AdminError(422,'PAYER_MISMATCH','Choose a sponsor or external-partner funding source for a different payer.');
+ const notes=optionalText(body.notes,'Payment notes',2000,true),id=crypto.randomUUID(),now=new Date().toISOString();
+ const charges=await env.DB.prepare(`SELECT c.id,c.amount,
+ COALESCE((SELECT SUM(a.amount) FROM trip_payment_applications a WHERE a.charge_id=c.id),0)
+ + COALESCE((SELECT SUM(a.amount) FROM trip_award_applications a JOIN trip_coverage_awards w ON w.id=a.award_id WHERE a.charge_id=c.id AND w.status='approved'),0) AS applied
+ FROM trip_charges c WHERE c.account_id=?1 AND c.trip_id=?2 AND c.status NOT IN ('waived','canceled') ORDER BY c.due_date,c.created_at,c.id`).bind(accountId,tripId).all<{id:string;amount:number;applied:number}>();
+ const allocations=allocatePayment(amount,charges.results);
+ const statements=[
+  env.DB.prepare(`INSERT INTO trip_payments (id,trip_id,account_id,funding_source_id,transaction_date,amount,purpose,payment_method,settlement_route,status,payer_name,external_reference,source_system,source_transaction_id,ledger_entry_id,charitable_amount,notes,created_at,updated_at)
+    VALUES(?,?,?,?,?,?,'trip_payment',?,'through_hs','received',?,?,'csm',?,?,0,?,?,?)`).bind(id,tripId,accountId,fundingSourceId,transactionDate,amount,method,payer,source.reference,key,ledgerId,notes||'Linked original received CSM personal gift; no additional receipt.',now,now),
+  env.DB.prepare(`UPDATE ledger_entries SET trip_id=?,trip_account_id=?,funding_source_id=?,transaction_purpose='trip_payment',charitable_amount=0,budget_category=?,updated_at=? WHERE id=?`).bind(tripId,accountId,fundingSourceId,'Trip: '+trip.code,now,ledgerId),
+  ...allocations.map(a=>env.DB.prepare('INSERT INTO trip_payment_applications(payment_id,charge_id,amount,created_at) VALUES(?,?,?,?)').bind(id,a.chargeId,a.amount,now)),
+  auditStatement(env,'trip_payment',id,'linked_existing_personal_receipt',{ledgerId,accountId,tripId,payerPersonId:source.person_id,gross:amount,net:source.net,reference:source.reference,priorCharitableClassificationReviewed:true}),
+ ];
+ try{await env.DB.batch(statements);}catch(e){const repeated=await env.DB.prepare('SELECT id,trip_id,account_id FROM trip_payments WHERE source_system=\'csm\' AND source_transaction_id=?').bind(key).first<{id:string;trip_id:string;account_id:string}>();if(repeated&&repeated.trip_id===tripId&&repeated.account_id===accountId)return adminJson({id:repeated.id,ledgerEntryId:ledgerId,duplicate:true});throw new AdminError(409,'RECEIPT_LINK_CHANGED','The receipt or trip payment changed. Refresh before retrying.');}
+ for(const a of allocations)await refreshChargeStatus(env,a.chargeId);
+ return adminJson({id,ledgerEntryId:ledgerId,amount,payer,applied:allocations.reduce((n,a)=>n+a.amount,0)},201);
+}
+
 async function savePayment(request: Request, env: AdminEnv, tripId: string): Promise<Response> {
   const session = await authenticate(request, env, true);
   const trip = await requireTrip(env, tripId);
@@ -2552,6 +2602,8 @@ async function routeTripAdmin(request: Request, env: AdminEnv, path: string): Pr
   const spreadsheetExport = path.match(/^\/admin\/trips\/([0-9a-f-]{36})\/export$/i);
   if (spreadsheetExport && request.method === "GET") return exportTripSpreadsheet(request, env, spreadsheetExport[1]);
 
+  const existingPersonalReceipt = path.match(/^\/admin\/trips\/([0-9a-f-]{36})\/accounts\/([0-9a-f-]{36})\/existing-personal-receipts$/i);
+  if(existingPersonalReceipt&&['GET','POST'].includes(request.method))return linkPersonalReceipt(request,env,existingPersonalReceipt[1]!,existingPersonalReceipt[2]!);
   const accountLink = path.match(/^\/admin\/trips\/([0-9a-f-]{36})\/accounts\/([0-9a-f-]{36})\/access-links$/i);
   if (accountLink && request.method === "POST") return createAccountLink(request, env, accountLink[1], accountLink[2]);
 

@@ -13,6 +13,12 @@ function cents(v:unknown){if(typeof v!=='number'||!Number.isSafeInteger(v)||v<=0
 const history=(env:Env,giftId:string,action:string,actor:string,details:unknown)=>env.DB.prepare('INSERT INTO personal_gift_history(id,gift_id,action,details_json,actor,created_at) VALUES(?,?,?,?,?,?)').bind(crypto.randomUUID(),giftId,action,JSON.stringify(details),actor,new Date().toISOString());
 async function gift(env:Env,key:string){const g=await env.DB.prepare('SELECT * FROM personal_gifts WHERE id=?').bind(key).first<Gift>();if(!g)throw new AdminError(404,'NOT_FOUND','Gift not found.');return g;}
 async function movements(env:Env,key:string){return (await env.DB.prepare('SELECT * FROM personal_gift_movements WHERE gift_id=? ORDER BY created_at,id').bind(key).all<Movement>()).results;}
+function earlyForward(g:Gift){return !!g.payload_json && !!JSON.parse(g.payload_json).personalGift?.reviewOverride?.unsettledCents && g.delivery_status!=='denied';}
+function settlementGuard(env:Env,g:Gift,revision:unknown){
+ if(revision!==g.revision)throw new AdminError(409,'STALE_GIFT','The gift changed. Refresh and review it again.');
+ return env.DB.prepare("INSERT INTO personal_gift_guards(value) SELECT 0 WHERE NOT EXISTS(SELECT 1 FROM personal_gifts WHERE id=? AND revision=? AND voided=0 AND (payload_json IS NULL OR (COALESCE(json_extract(payload_json,'$.personalGift.reviewOverride.unsettledCents'),0)>0 AND delivery_status<>'denied')))").bind(g.id,g.revision);
+}
+function cleared(m:Movement){return m.kind!=='transfer'||!!m.cleared_date;}
 function guard(env:Env,g:Gift,revision:unknown){if(revision!==g.revision)throw new AdminError(409,'STALE_GIFT','The gift changed. Refresh and review it again.');return env.DB.prepare('INSERT INTO personal_gift_guards(value) SELECT 0 WHERE NOT EXISTS(SELECT 1 FROM personal_gifts WHERE id=? AND revision=? AND voided=0 AND payload_json IS NULL)').bind(g.id,g.revision);}
 async function change(env:Env,statements:D1PreparedStatement[]){try{await env.DB.batch(statements);}catch{throw new AdminError(409,'GIFT_CHANGED','The gift changed, was already sent, or the amount exceeds the remaining funds. Refresh and review.');}}
 async function contacts(request:Request,env:Env,query:string){if(!sharedEnabled(env))throw new AdminError(503,'SHARED_ACCOUNT_REQUIRED','Sign in with a shared account that can access Hope Sojourns contacts.');const r=await identityRequest(new Request(request.url,{headers:request.headers}),env,'/personal-gift-contacts?'+query);const b=await r.json() as {contacts:Contact[];error?:string};if(!r.ok)throw new AdminError(r.status,'CONTACT_ACCESS',b.error||'Hope Sojourns contacts are unavailable.');return b.contacts;}
@@ -28,50 +34,80 @@ export async function createPersonalGift(request:Request,env:Env,actor:string){
 }
 export async function addPersonalMovement(request:Request,env:Env,key:string,actor:string){
  const g=await gift(env,key),b=await readAdminJson(request),movementId=id(b.id);if(!['transfer','expense','fee'].includes(String(b.kind)))throw new AdminError(422,'INVALID_KIND','Choose bank transfer, expense, or fee.');
- const data={id:movementId,kind:String(b.kind),date:date(b.date),amountCents:cents(b.amountCents),reference:line(b.reference),description:line(b.description,500),clearedDate:b.kind==='transfer'?date(b.clearedDate):null};
+ const data={id:movementId,kind:String(b.kind),date:date(b.date),amountCents:cents(b.amountCents),reference:line(b.reference),description:line(b.description,500),clearedDate:b.kind==='transfer'&&b.clearedDate?date(b.clearedDate):null};
  if(data.date<g.gift_date||data.clearedDate&&data.clearedDate<data.date)throw new AdminError(422,'INVALID_DATE','Settlement dates cannot precede the original gift or transfer.');
  const prior=await env.DB.prepare('SELECT gift_id,request_json FROM personal_gift_movements WHERE id=?').bind(movementId).first<Movement>();if(prior){if(prior.gift_id!==key||prior.request_json!==JSON.stringify(data))throw new AdminError(409,'RETRY_CHANGED','This movement reference was already used.');return adminJson({success:true,duplicate:true});}
- const saveGuard=guard(env,g,b.revision),active=(await movements(env,key)).filter(m=>!m.reversed);
+ if(g.payload_json&&(!earlyForward(g)||data.kind!=='transfer'))throw new AdminError(409,'GIFT_LOCKED','Only bank transfers can be recorded after an early-forwarded gift. The donor receipt remains unchanged.');
+ const saveGuard=settlementGuard(env,g,b.revision),active=(await movements(env,key)).filter(m=>!m.reversed);
  if(active.length>=100)throw new AdminError(422,'MOVEMENT_LIMIT','A gift supports up to 100 active settlements.');
  const remaining=g.amount_cents-active.reduce((n,m)=>n+m.amount_cents,0);
- if(!g.voided&&!g.payload_json&&data.amountCents>remaining){
+ if(!g.voided&&data.amountCents>remaining){
   const money=(n:number)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100),fees=active.filter(m=>m.kind==='fee').reduce((n,m)=>n+m.amount_cents,0);
   throw new AdminError(409,'AMOUNT_EXCEEDS_REMAINING',`The amount ${money(data.amountCents)} exceeds the ${money(remaining)} remaining for this gift. Fees already recorded: ${money(fees)}. Refresh the gift to review the latest balance before trying again. Nothing was saved.`);
  }
- await change(env,[saveGuard,env.DB.prepare('INSERT INTO personal_gift_movements(id,gift_id,kind,movement_date,amount_cents,reference,description,cleared_date,request_json,created_at,actor) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(movementId,key,data.kind,data.date,data.amountCents,data.reference,data.description,data.clearedDate,JSON.stringify(data),new Date().toISOString(),actor),env.DB.prepare('UPDATE personal_gifts SET revision=revision+1 WHERE id=?').bind(key),history(env,key,'settlement_recorded',actor,data)]);return adminJson({success:true});
+ await change(env,[saveGuard,env.DB.prepare('INSERT INTO personal_gift_movements(id,gift_id,kind,movement_date,amount_cents,reference,description,cleared_date,request_json,created_at,actor) VALUES(?,?,?,?,?,?,?,?,?,?,?)').bind(movementId,key,data.kind,data.date,data.amountCents,data.reference,data.description,data.clearedDate,JSON.stringify(data),new Date().toISOString(),actor),env.DB.prepare('UPDATE personal_gifts SET revision=revision+1 WHERE id=?').bind(key),history(env,key,data.kind==='transfer'&&!data.clearedDate?'transfer_pending':'settlement_recorded',actor,data)]);return adminJson({success:true});
+}
+export async function clearPersonalMovement(request:Request,env:Env,key:string,actor:string){
+ const g=await gift(env,key),b=await readAdminJson(request),movementId=id(b.movementId),clearedDate=date(b.clearedDate),m=(await movements(env,key)).find(x=>x.id===movementId);
+ if(!m||m.kind!=='transfer'||m.reversed)throw new AdminError(404,'MOVEMENT_NOT_FOUND','Active bank transfer not found.');
+ if(clearedDate<m.movement_date)throw new AdminError(422,'INVALID_DATE','Clearance cannot precede the transfer.');
+ if(m.cleared_date){if(m.cleared_date===clearedDate)return adminJson({success:true,duplicate:true});throw new AdminError(409,'ALREADY_CLEARED','This transfer already has a clearance date. Review its audit history.');}
+ if(g.payload_json&&!earlyForward(g))throw new AdminError(409,'GIFT_LOCKED','This gift is locked.');
+ await change(env,[settlementGuard(env,g,b.revision),env.DB.prepare('UPDATE personal_gift_movements SET cleared_date=? WHERE id=? AND cleared_date IS NULL AND reversed=0').bind(clearedDate,m.id),env.DB.prepare('UPDATE personal_gifts SET revision=revision+1 WHERE id=?').bind(key),history(env,key,'bank_clearance_recorded',actor,{movementId,clearedDate})]);return adminJson({success:true});
 }
 export async function sendPersonalGift(request:Request,env:Env,key:string,actor:string){
  let g=await gift(env,key);const b=await readAdminJson(request);
  // Recheck access to the chosen contact on every send or status refresh.
  const donor=(await contacts(request,env,'id='+encodeURIComponent(g.donor_id)))[0];if(!donor)throw new AdminError(409,'DONOR_MISSING','The original donor contact is unavailable.');
  if(!g.payload_json){
-  const list=(await movements(env,key)).filter(m=>!m.reversed);
-  if(list.reduce((n,m)=>n+m.amount_cents,0)!==g.amount_cents)throw new AdminError(422,'UNSETTLED_GIFT','Reconcile all funds with cleared bank transfers, fees, and approved expenses before sending.');
+  const list=(await movements(env,key)).filter(m=>!m.reversed&&cleared(m));
+  const unsettledCents=g.amount_cents-list.reduce((n,m)=>n+m.amount_cents,0);
+  let reviewOverride:undefined|{reason:string;actor:string;recordedAt:string;unsettledCents:number;missingEvidence:boolean};
+  if(unsettledCents){
+   if(b.earlyForward!==true)throw new AdminError(422,'UNSETTLED_GIFT','Reconcile the funds or explicitly choose Send before bank clearance and explain why.');
+   reviewOverride={reason:line(b.earlyForwardReason,1000),actor,recordedAt:new Date().toISOString(),unsettledCents,missingEvidence:false};
+  }
   const proof=await env.DB.prepare('SELECT COUNT(*) AS n FROM personal_gift_files WHERE gift_id=?').bind(key).first<{n:number}>();
   if(g.reference.startsWith('Evidence:')&&!proof?.n)throw new AdminError(422,'EVIDENCE_REQUIRED','Upload the original payment screenshot or void and re-enter with its transaction ID.');
   if(list.some(m=>m.kind==='expense'||m.kind==='fee')&&!proof?.n)throw new AdminError(422,'EVIDENCE_REQUIRED','Attach the supporting fee or expense evidence before sending.');
   const fees=list.filter(m=>m.kind==='fee').reduce((n,m)=>n+m.amount_cents,0);if(fees>=g.amount_cents)throw new AdminError(422,'INVALID_FEES','Fees must be less than the gift.');
   const name=donor.first_name+' '+donor.last_name;
-  const message=parseDistributionMessage({schemaVersion:1,messageId:key,idempotencyKey:'HopeSojourns:personal:'+key,sourceRevision:1,sentAt:new Date().toISOString(),destination:'HopeSojourns',product:'HopeSojourns',displayName:name,masterDonorId:'hs-contact:'+donor.id,party:{role:'donor',displayName:name,email:donor.email,phone:donor.phone,address:null},transaction:{sourceRecordId:'personal:'+key,paypalTransactionId:key,paypalReferenceId:g.reference,eventCode:'PERSONAL_GIFT',eventDate:g.gift_date+'T12:00:00.000Z',status:'Completed',direction:'received',currency:'USD',gross:g.amount_cents/100,fee:-fees/100,net:(g.amount_cents-fees)/100,itemName:'Christian Steps Ministries — Hope Sojourns; '+g.designation+'; held by '+g.received_by+'; CSM gift '+key,itemId:null},personalGift:{contactId:donor.id,receivedBy:g.received_by,method:g.method,reference:g.reference,designation:g.designation,movements:list.map(m=>({id:m.id,kind:m.kind,date:m.movement_date,amountCents:m.amount_cents,reference:m.reference,description:m.description,clearedDate:m.cleared_date}))}});
-  await change(env,[guard(env,g,b.revision),env.DB.prepare("UPDATE personal_gifts SET payload_json=?,delivery_status='queued',revision=revision+1 WHERE id=?").bind(JSON.stringify(message),key),history(env,key,'ready_for_hs',actor,{revision:g.revision})]);g=await gift(env,key);
+  const message=parseDistributionMessage({schemaVersion:1,messageId:key,idempotencyKey:'HopeSojourns:personal:'+key,sourceRevision:1,sentAt:new Date().toISOString(),destination:'HopeSojourns',product:'HopeSojourns',displayName:name,masterDonorId:'hs-contact:'+donor.id,party:{role:'donor',displayName:name,email:donor.email,phone:donor.phone,address:null},transaction:{sourceRecordId:'personal:'+key,paypalTransactionId:key,paypalReferenceId:g.reference,eventCode:'PERSONAL_GIFT',eventDate:g.gift_date+'T12:00:00.000Z',status:'Completed',direction:'received',currency:'USD',gross:g.amount_cents/100,fee:-fees/100,net:(g.amount_cents-fees)/100,itemName:'Christian Steps Ministries — Hope Sojourns; '+g.designation+'; held by '+g.received_by+'; CSM gift '+key,itemId:null},personalGift:{contactId:donor.id,receivedBy:g.received_by,method:g.method,reference:g.reference,designation:g.designation,reviewOverride,movements:list.map(m=>({id:m.id,kind:m.kind,date:m.movement_date,amountCents:m.amount_cents,reference:m.reference,description:m.description,clearedDate:m.cleared_date}))}});
+  await change(env,[guard(env,g,b.revision),env.DB.prepare("UPDATE personal_gifts SET payload_json=?,delivery_status='queued',revision=revision+1 WHERE id=?").bind(JSON.stringify(message),key),history(env,key,reviewOverride?'early_forward_requested':'ready_for_hs',actor,{revision:g.revision,reviewOverride})]);g=await gift(env,key);
  }
  if(!env.CSM_DISTRIBUTION_SECRET||!env.HOPE_ADMIN)throw new AdminError(503,'HS_UNAVAILABLE','The Hope Sojourns connection is not configured.');
  try{
-  const r=await env.HOPE_ADMIN.fetch('https://csm.internal/internal/csm-distribution',{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json','X-CSM-Distribution-Secret':env.CSM_DISTRIBUTION_SECRET},body:g.payload_json});
-  const result=await r.json() as {status?:string;error?:string};if(!r.ok||!['pending','needs_match','approved','denied','failed'].includes(result.status||''))throw new Error('Delivery unavailable');
+  const deliver=async(payload:string|null)=>{
+   const r=await env.HOPE_ADMIN.fetch('https://csm.internal/internal/csm-distribution',{method:'POST',signal:AbortSignal.timeout(15000),headers:{'Content-Type':'application/json','X-CSM-Distribution-Secret':env.CSM_DISTRIBUTION_SECRET!},body:payload});
+   const response=await r.json() as {status?:string;error?:string;sourceRevision?:number};if(!r.ok||!['pending','needs_match','approved','denied','failed'].includes(response.status||''))throw new Error('Delivery unavailable');return response;
+  };
+  let result=await deliver(g.payload_json);
+  if(earlyForward(g)&&result.status!=='denied'){
+   const original=parseDistributionMessage(JSON.parse(g.payload_json!)),details=original.personalGift!;
+   const current=(await movements(env,key)).filter(m=>!m.reversed&&cleared(m)).map(m=>({id:m.id,kind:m.kind,date:m.movement_date,amountCents:m.amount_cents,reference:m.reference,description:m.description,clearedDate:m.cleared_date}));
+   if((await gift(env,key)).revision!==g.revision)throw new Error('Gift changed; retry current settlement');
+   if(current.length!==details.movements.length){
+    const unsettledCents=g.amount_cents-current.reduce((n,m)=>n+m.amountCents,0);
+    const override=unsettledCents?{...details.reviewOverride!,unsettledCents}:undefined;
+    const updated=parseDistributionMessage({...original,sourceRevision:g.revision,personalGift:{...details,movements:current,reviewOverride:override}});
+    result=await deliver(JSON.stringify(updated));
+    if((result.sourceRevision||0)<updated.sourceRevision)throw new Error('HS settlement revision was not confirmed');
+    await env.DB.batch([history(env,key,'hs_settlement_synchronized',actor,{sourceRevision:updated.sourceRevision,unsettledCents})]);
+   }
+  }
   await env.DB.batch([env.DB.prepare("UPDATE personal_gifts SET delivery_status=? WHERE id=? AND delivery_status NOT IN ('approved','denied')").bind(result.status!,key),history(env,key,'hs_status',actor,result)]);return adminJson(result);
  }catch{await env.DB.batch([env.DB.prepare("UPDATE personal_gifts SET delivery_status='failed' WHERE id=? AND delivery_status NOT IN ('approved','denied')").bind(key),history(env,key,'delivery_retry_needed',actor,{})]);throw new AdminError(503,'RETRY_DELIVERY','The HS status could not be confirmed. Retry safely using the same gift.');}
 }
 async function evidence(request:Request,env:Env,g:Gift,actor:string,fileId?:string){
  if(request.method==='GET'&&fileId){const f=await env.DB.prepare('SELECT * FROM personal_gift_files WHERE id=? AND gift_id=?').bind(fileId,g.id).first<{object_key:string;media_type:string;file_name:string}>();if(!f)throw new AdminError(404,'NOT_FOUND','Evidence not found.');const object=await env.LEDGER_ATTACHMENTS.get(f.object_key);if(!object)throw new AdminError(404,'NOT_FOUND','Evidence not found.');return new Response(object.body,{headers:{'Content-Type':f.media_type,'Content-Disposition':"attachment; filename*=UTF-8''"+encodeURIComponent(f.file_name),'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff'}});}
- if(g.voided||g.payload_json)throw new AdminError(409,'GIFT_LOCKED','Evidence is locked after sending or voiding.');
+ if(g.voided||g.payload_json&&!earlyForward(g))throw new AdminError(409,'GIFT_LOCKED','Evidence is locked after a settled gift is sent or voided.');
  const reader=request.body?.getReader();if(!reader)throw new AdminError(422,'EMPTY_FILE','Choose a file.');const chunks:Uint8Array[]=[];let size=0;for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>5*1024*1024){await reader.cancel();throw new AdminError(413,'FILE_TOO_LARGE','Use a file smaller than 5 MB.');}chunks.push(value);}const bytes=new Uint8Array(size);let offset=0;for(const c of chunks){bytes.set(c,offset);offset+=c.length;}
  const type=bytes[0]===255&&bytes[1]===216?'image/jpeg':bytes[0]===137&&bytes[1]===80&&bytes[2]===78&&bytes[3]===71?'image/png':new TextDecoder().decode(bytes.slice(0,5))==='%PDF-'?'application/pdf':null;
  if(!type)throw new AdminError(422,'FILE_TYPE','Use a PNG or JPEG screenshot or PDF.');
  const count=await env.DB.prepare('SELECT count(*) AS n FROM personal_gift_files WHERE gift_id=?').bind(g.id).first<{n:number}>();if((count?.n||0)>=20)throw new AdminError(422,'FILE_LIMIT','A gift supports up to 20 evidence files.');
  const key=crypto.randomUUID(),objectKey='personal-gifts/'+g.id+'/'+key,name=line(decodeURIComponent(request.headers.get('x-file-name')||'evidence'),160);
  await env.LEDGER_ATTACHMENTS.put(objectKey,bytes,{httpMetadata:{contentType:type}});
- try{await change(env,[guard(env,g,g.revision),env.DB.prepare('INSERT INTO personal_gift_files(id,gift_id,object_key,file_name,media_type,size_bytes,created_at,actor) VALUES(?,?,?,?,?,?,?,?)').bind(key,g.id,objectKey,name,type,size,new Date().toISOString(),actor),env.DB.prepare('UPDATE personal_gifts SET revision=revision+1 WHERE id=?').bind(g.id),history(env,g.id,'evidence_added',actor,{id:key,name,size})]);}catch(e){await env.LEDGER_ATTACHMENTS.delete(objectKey);throw e;}return adminJson({id:key},201);
+ try{await change(env,[settlementGuard(env,g,g.revision),env.DB.prepare('INSERT INTO personal_gift_files(id,gift_id,object_key,file_name,media_type,size_bytes,created_at,actor) VALUES(?,?,?,?,?,?,?,?)').bind(key,g.id,objectKey,name,type,size,new Date().toISOString(),actor),env.DB.prepare('UPDATE personal_gifts SET revision=revision+1 WHERE id=?').bind(g.id),history(env,g.id,'evidence_added',actor,{id:key,name,size})]);}catch(e){await env.LEDGER_ATTACHMENTS.delete(objectKey);throw e;}return adminJson({id:key},201);
 }
 export async function personalGiftStatements(env:Env,year:string){
  const rows=await env.DB.prepare("SELECT * FROM personal_gifts WHERE delivery_status='approved' AND voided=0 AND gift_date LIKE ? ORDER BY gift_date,id LIMIT 10001").bind(year+'%').all<Gift>();if(rows.results.length>10000)throw new AdminError(422,'REPORT_TOO_LARGE','Narrow the giving report.');
@@ -81,9 +117,10 @@ export async function personalGiftRoute(request:Request,env:Env,path:string,acto
  const url=new URL(request.url);
  if(path==='/personal-gifts/contacts'&&request.method==='GET')return adminJson({contacts:await contacts(request,env,url.searchParams.toString())});
  if(path==='/personal-gifts'&&request.method==='POST')return createPersonalGift(request,env,actor);
- if(path==='/personal-gifts'&&request.method==='GET'){const gifts=await env.DB.prepare('SELECT * FROM personal_gifts ORDER BY created_at DESC LIMIT 1001').all<Gift>();if(gifts.results.length>1000)throw new AdminError(422,'REPORT_TOO_LARGE','The personal-gift report requires pagination before further use.');const result=[];for(const g of gifts.results){const m=await movements(env,g.id),active=m.filter(x=>!x.reversed),sum=(kind:string)=>active.filter(x=>x.kind===kind).reduce((n,x)=>n+x.amount_cents,0);result.push({...g,payload_json:undefined,request_json:undefined,donor:JSON.parse(g.donor_json),movements:m,transferredCents:sum('transfer'),expenseCents:sum('expense'),feeCents:sum('fee'),remainingCents:g.amount_cents-active.reduce((n,x)=>n+x.amount_cents,0),files:(await env.DB.prepare('SELECT id,file_name FROM personal_gift_files WHERE gift_id=? ORDER BY created_at').bind(g.id).all()).results,history:(await env.DB.prepare('SELECT action,actor,created_at,details_json FROM personal_gift_history WHERE gift_id=? ORDER BY created_at DESC').bind(g.id).all()).results,locked:!!g.payload_json});}return adminJson({gifts:result});}
- const match=path.match(/^\/personal-gifts\/([a-f0-9-]{36})\/(movements|send|void|reverse|files)(?:\/([a-f0-9-]{36}))?$/i);if(!match)throw new AdminError(404,'NOT_FOUND','Not found.');const key=match[1]!;
+ if(path==='/personal-gifts'&&request.method==='GET'){const gifts=await env.DB.prepare('SELECT * FROM personal_gifts ORDER BY created_at DESC LIMIT 1001').all<Gift>();if(gifts.results.length>1000)throw new AdminError(422,'REPORT_TOO_LARGE','The personal-gift report requires pagination before further use.');const result=[];for(const g of gifts.results){const m=await movements(env,g.id),active=m.filter(x=>!x.reversed),settled=active.filter(cleared),sum=(kind:string)=>settled.filter(x=>x.kind===kind).reduce((n,x)=>n+x.amount_cents,0);result.push({...g,payload_json:undefined,request_json:undefined,donor:JSON.parse(g.donor_json),movements:m,transferredCents:sum('transfer'),expenseCents:sum('expense'),feeCents:sum('fee'),remainingCents:g.amount_cents-settled.reduce((n,x)=>n+x.amount_cents,0),unallocatedCents:g.amount_cents-active.reduce((n,x)=>n+x.amount_cents,0),pendingTransferCents:active.filter(x=>!cleared(x)).reduce((n,x)=>n+x.amount_cents,0),earlyForwarded:earlyForward(g),files:(await env.DB.prepare('SELECT id,file_name FROM personal_gift_files WHERE gift_id=? ORDER BY created_at').bind(g.id).all()).results,history:(await env.DB.prepare('SELECT action,actor,created_at,details_json FROM personal_gift_history WHERE gift_id=? ORDER BY created_at DESC').bind(g.id).all()).results,locked:!!g.payload_json});}return adminJson({gifts:result});}
+ const match=path.match(/^\/personal-gifts\/([a-f0-9-]{36})\/(movements|clear|send|void|reverse|files)(?:\/([a-f0-9-]{36}))?$/i);if(!match)throw new AdminError(404,'NOT_FOUND','Not found.');const key=match[1]!;
  if(match[2]==='movements'&&request.method==='POST')return addPersonalMovement(request,env,key,actor);
+ if(match[2]==='clear'&&request.method==='POST')return clearPersonalMovement(request,env,key,actor);
  if(match[2]==='send'&&request.method==='POST')return sendPersonalGift(request,env,key,actor);
  const g=await gift(env,key);
  if(match[2]==='files'&&['GET','POST'].includes(request.method))return evidence(request,env,g,actor,match[3]);

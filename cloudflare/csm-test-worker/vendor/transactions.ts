@@ -120,7 +120,7 @@ const TRANSACTION_SELECT = `
 
 // Read-only projection: personal gifts keep their own records and delivery workflow.
 const PERSONAL_FEE = "COALESCE((SELECT SUM(amount_cents) FROM personal_gift_movements WHERE gift_id=g.id AND reversed=0 AND kind='fee'),0)";
-const PERSONAL_REMAINING = "g.amount_cents-COALESCE((SELECT SUM(amount_cents) FROM personal_gift_movements WHERE gift_id=g.id AND reversed=0),0)";
+const PERSONAL_REMAINING = "g.amount_cents-COALESCE((SELECT SUM(amount_cents) FROM personal_gift_movements WHERE gift_id=g.id AND reversed=0 AND (kind<>'transfer' OR cleared_date IS NOT NULL)),0)";
 const PERSONAL_COLUMNS: Record<string,string> = {
  id:"'personal:'||g.id", transaction_id:'g.reference', event_code:"'PERSONAL_GIFT'",
  transaction_date:"g.gift_date||'T12:00:00.000Z'", updated_date:'g.created_at', type:'g.method',

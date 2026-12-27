@@ -101,12 +101,36 @@ export async function currentGivingSummary(env: CsmEnv, at = new Date()): Promis
   };
 }
 
+// Later bank-only clearance revises the existing inbox record, never donor income.
+async function refreshPersonalSettlement(env:CsmEnv,row:InboxRow,next:CsmDistributionMessage):Promise<Response>{
+ const prior=parseDistributionMessage(JSON.parse(row.payload_json)),a=prior.personalGift,b=next.personalGift;
+ const result=(r:InboxRow,revision:number,duplicate=true)=>adminJson({inboxId:r.id,status:r.status,recordId:r.recipient_record_id,sourceRevision:revision,duplicate});
+ if(next.sourceRevision<prior.sourceRevision)return result(row,prior.sourceRevision);
+ if(next.sourceRevision===prior.sourceRevision){
+   if(JSON.stringify(prior)!==JSON.stringify(next))throw new AdminError(409,'GIFT_SOURCE_CHANGED','A repeated personal gift revision must be identical.');
+   return result(row,prior.sourceRevision);
+ }
+ if(!a?.reviewOverride?.unsettledCents||!b||row.status==='denied')throw new AdminError(409,'SETTLEMENT_LOCKED','Only an early-forwarded gift can receive later bank clearance.');
+ const same=(left:unknown,right:unknown)=>JSON.stringify(left)===JSON.stringify(right);
+ const snapshot=(m:CsmDistributionMessage)=>({messageId:m.messageId,idempotencyKey:m.idempotencyKey,sentAt:m.sentAt,destination:m.destination,product:m.product,displayName:m.displayName,masterDonorId:m.masterDonorId,party:m.party,transaction:m.transaction});
+ if(!same(snapshot(prior),snapshot(next))||!same([a.contactId,a.receivedBy,a.method,a.reference,a.designation],[b.contactId,b.receivedBy,b.method,b.reference,b.designation]))throw new AdminError(409,'ORIGINAL_GIFT_CHANGED','The donor, gross amount, fees, original date, and receipt reference cannot change after forwarding.');
+ if(!a.movements.every(m=>same(m,b.movements.find(x=>x.id===m.id)))||b.movements.some(m=>!a.movements.some(x=>x.id===m.id)&&m.kind!=='transfer'))throw new AdminError(409,'SETTLEMENT_CHANGED','Previous movements must be preserved; add only actual cleared bank transfers.');
+ const remaining=b.reviewOverride?.unsettledCents??0;
+ if(remaining>=a.reviewOverride.unsettledCents||b.reviewOverride&&(!same([a.reviewOverride.reason,a.reviewOverride.actor,a.reviewOverride.recordedAt,a.reviewOverride.missingEvidence],[b.reviewOverride.reason,b.reviewOverride.actor,b.reviewOverride.recordedAt,b.reviewOverride.missingEvidence])))throw new AdminError(409,'INVALID_SETTLEMENT_REVISION','A bank clearance revision must reduce the outstanding balance and preserve the original explanation.');
+ const payload=JSON.stringify(next),now=new Date().toISOString();
+ const audit=auditStatement(env,'csm_distribution',row.id,'bank_settlement_revision',{priorRevision:prior.sourceRevision,sourceRevision:next.sourceRevision,previousReviewOverride:a.reviewOverride,previousUnsettledCents:a.reviewOverride.unsettledCents,unsettledCents:remaining,newTransfers:b.movements.filter(m=>!a.movements.some(x=>x.id===m.id))});
+ // Audit and source revision are atomic; conditional guard prevents stale concurrent overwrites.
+ const updated=await env.DB.batch([env.DB.prepare("UPDATE csm_distribution_inbox SET payload_json=?,source_revision=?,updated_at=? WHERE id=? AND payload_json=? AND status<>'denied'").bind(payload,next.sourceRevision,now,row.id,row.payload_json),audit]);
+ if(!updated[0]?.meta.changes)throw new AdminError(409,'SETTLEMENT_RACED','The gift changed. Retry the same settlement safely.');
+ const latest=await inboxByKey(env,row.idempotency_key);return result(latest||row,next.sourceRevision,false);
+}
 async function receive(request: Request, env: CsmEnv): Promise<Response> {
   await requireSecret(request, env);
   const message = parseDistributionMessage(await request.json().catch(() => null));
   if (message.destination !== "HopeSojourns") throw new AdminError(422, "WRONG_DESTINATION", "This message is not for Hope Sojourns.");
   const duplicate = await inboxByKey(env, message.idempotencyKey);
-  if (duplicate) return adminJson({ inboxId: duplicate.id, status: duplicate.status, recordId: duplicate.recipient_record_id, duplicate: true });
+  if (duplicate) return message.personalGift?refreshPersonalSettlement(env,duplicate,message):adminJson({ inboxId: duplicate.id, status: duplicate.status, recordId: duplicate.recipient_record_id, duplicate: true });
+  if(message.personalGift&&message.sourceRevision!==1)throw new AdminError(409,'ORIGINAL_GIFT_REQUIRED','Receive the original gift before its settlement update.');
   const match = await matchDonor(env, message);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -126,17 +150,17 @@ async function receive(request: Request, env: CsmEnv): Promise<Response> {
         match.personId, match.method, now,
       ),
       auditStatement(env, "csm_distribution", id, "received", {
-        direction: message.transaction.direction, displayName: message.displayName, matchMethod: match.method,
+        direction: message.transaction.direction, displayName: message.displayName, matchMethod: match.method, reviewOverride: message.personalGift?.reviewOverride,
       }),
     ]);
   } catch (error) {
     if (error instanceof Error && error.message.includes("UNIQUE constraint failed")) {
       const raced = await inboxByKey(env, message.idempotencyKey);
-      if (raced) return adminJson({ inboxId: raced.id, status: raced.status, recordId: raced.recipient_record_id, duplicate: true });
+      if (raced) return message.personalGift?refreshPersonalSettlement(env,raced,message):adminJson({ inboxId: raced.id, status: raced.status, recordId: raced.recipient_record_id, duplicate: true });
     }
     throw error;
   }
-  return adminJson({ inboxId: id, status: match.status, recordId: null }, 202);
+  return adminJson({ inboxId: id, status: match.status, recordId: null, sourceRevision:message.sourceRevision }, 202);
 }
 
 async function candidates(env: CsmEnv, message: CsmDistributionMessage): Promise<PersonRow[]> {
@@ -360,7 +384,7 @@ async function approve(request: Request, env: CsmEnv, id: string): Promise<Respo
     }
     throw error;
   }
-  const thanks=await automaticallyThankGift(env,ledgerId,session.user_id);
+  const thanks=message.personalGift?null:await automaticallyThankGift(env,ledgerId,session.user_id);
   const callbackStatus = await notifyCsm(env, { ...row, recipient_record_id: recordId }, "approved", null);
   return adminJson({ success: true, status: "approved", recordId, personId, matchMethod,
     createdPerson: matchMethod === "new_donor", callbackStatus, thanks });

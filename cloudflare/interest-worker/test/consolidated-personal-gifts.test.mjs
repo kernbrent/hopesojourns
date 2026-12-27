@@ -1,0 +1,54 @@
+
+import {expect,it,vi} from 'vitest';
+import {ministryFixture} from './ministry-fixture';
+import {namespacedDatabase} from '../../csm-test-worker/namespace';
+import {personalGiftRoute} from '../../csm-test-worker/vendor/personal-gifts';
+import {handleCsmDelivery,handleCsmAdminRequest} from '../src/csm-distribution';
+import {handleTripAdminRequest} from '../src/trip-platform';
+it('consolidated early forward preserves distinct shared-email payers and one financial receipt, then updates actual clearance',async()=>{
+ const f=await ministryFixture();try{
+ const donor=crypto.randomUUID(),beneficiary=crypto.randomUUID(),giftId=crypto.randomUUID(),movementId=crypto.randomUUID(),tripId=crypto.randomUUID(),accountId=crypto.randomUUID(),otherAccountId=crypto.randomUUID(),chargeId=crypto.randomUUID(),shared='shared@example.test';
+ for(const [id,name] of [[donor,'Sponsor'],[beneficiary,'Traveler']])f.sqlite.prepare("INSERT INTO people(id,first_name,last_name,first_name_normalized,last_name_normalized,email,email_normalized,email_shared,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)").run(id,name,'Example',name.toLowerCase(),'example',shared,shared,1,'2026','2026');
+ Object.assign(f.env,{CSM_DISTRIBUTION_SECRET:'synthetic-secret',ENVIRONMENT:'test'});
+ const csm={SHARED_SIGNIN:'enabled',DB:namespacedDatabase(f.env.DB,'migrations'),IDENTITY:{fetch:vi.fn(async req=>{const id=new URL(req.url).searchParams.get('id');return Response.json({contacts:f.sqlite.prepare('SELECT id,first_name,last_name,email,phone FROM people WHERE id=?').all(id)})})},HOPE_ADMIN:{fetch:vi.fn(async(url,opts)=>handleCsmDelivery(new Request(url,opts),f.env))},CSM_DISTRIBUTION_SECRET:'synthetic-secret'};
+ const path='/personal-gifts/'+giftId,req=(body)=>new Request('https://csm.test/api/admin/personal-gifts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ const route=(p,b)=>personalGiftRoute(req(b),csm,p,'synthetic-admin');
+ await route('/personal-gifts',{id:giftId,donorId:donor,receivedBy:'Holder',method:'Personal PayPal',giftDate:'2026-12-07',amountCents:5000,reference:'TEST-unique-receipt',designation:'Mexico Journey support for Traveler',note:'Synthetic gift',ministryGiftConfirmed:true});
+ await route(path+'/movements',{id:movementId,revision:1,kind:'transfer',date:'2026-12-27',amountCents:5000,reference:'TEST-bank-pending',description:'Combined bank transfer allocation',clearedDate:null});
+ const state=async()=> (await (await personalGiftRoute(new Request('https://csm.test/personal-gifts'),csm,'/personal-gifts','synthetic-admin')).json()).gifts[0];
+ expect(await state()).toMatchObject({pendingTransferCents:5000,remainingCents:5000,transferredCents:0,unallocatedCents:0});
+ await expect(route(path+'/send',{revision:2})).rejects.toMatchObject({code:'UNSETTLED_GIFT'});
+ expect((await route(path+'/send',{revision:2,earlyForward:true,earlyForwardReason:'Original receipt verified; bank clearance pending'})).status).toBe(200);
+ const inbox=f.sqlite.prepare("SELECT id,payload_json,matched_person_id FROM csm_distribution_inbox").get();expect(inbox.matched_person_id).toBe(donor);expect(JSON.parse(inbox.payload_json).personalGift.reviewOverride.unsettledCents).toBe(5000);
+ const approve='/admin/csm-inbox/'+inbox.id+'/approve';
+ expect((await handleCsmAdminRequest(f.request(approve,{personId:beneficiary}),f.env,approve)).status).toBe(409);
+ expect((await handleCsmAdminRequest(f.request(approve,{personId:donor}),f.env,approve)).status).toBe(200);
+ const moneyBefore=f.sqlite.prepare('SELECT id,person_id,gross,net FROM financial_transactions').all();expect(moneyBefore).toEqual([{id:expect.any(String),person_id:donor,gross:50,net:50}]);
+ expect(f.sqlite.prepare("SELECT COUNT(*) n FROM ministry_finance_entries WHERE source_type='csm-personal'").get()?.n??0).toBe(0);
+ f.sqlite.prepare("INSERT INTO trips(id,code,slug,title,location,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").run(tripId,'SYNTHETIC-MEXICO','synthetic-mexico','Synthetic Mexico','Mexico','2026','2026');
+ f.sqlite.prepare("INSERT INTO trip_accounts(id,trip_id,account_type,name,person_id,created_at,updated_at) VALUES(?,?,'individual',?,?,?,?)").run(accountId,tripId,'Traveler Example',beneficiary,'2026','2026');
+ f.sqlite.prepare("INSERT INTO trip_accounts(id,trip_id,account_type,name,person_id,created_at,updated_at) VALUES(?,?,'individual',?,?,?,?)").run(otherAccountId,tripId,'Sponsor Example',donor,'2026','2026');
+ f.sqlite.prepare("INSERT INTO trip_charges(id,trip_id,account_id,title,amount,created_at,updated_at) VALUES(?,?,?,?,?,?,?)").run(chargeId,tripId,accountId,'Journey travel',100,'2026','2026');
+ const ledger=f.sqlite.prepare("SELECT id FROM ledger_entries WHERE entry_type='income'").get().id;
+ const link='/admin/trips/'+tripId+'/accounts/'+accountId+'/existing-personal-receipts',other='/admin/trips/'+tripId+'/accounts/'+otherAccountId+'/existing-personal-receipts';
+ expect((await (await handleTripAdminRequest(f.request(link),f.env,link)).json()).receipts).toMatchObject([{id:ledger,name:'Sponsor Example',gross:50,reference:'TEST-unique-receipt'}]);
+ expect((await handleTripAdminRequest(f.request(link,{ledgerId:ledger}),f.env,link)).status).toBe(422);
+ expect((await handleTripAdminRequest(f.request(link,{ledgerId:ledger,confirmTravelerPayment:true,fundingSourceId:'source-traveler-self'}),f.env,link)).status).toBe(422);
+ const linkBody={ledgerId:ledger,confirmTravelerPayment:true,fundingSourceId:'source-external-partner',notes:'Sponsor paid for traveler'};
+ const linked=await handleTripAdminRequest(f.request(link,linkBody),f.env,link);expect(linked.status).toBe(201);expect(await linked.json()).toMatchObject({ledgerEntryId:ledger,amount:50,payer:'Sponsor Example',applied:50});
+ expect(await (await handleTripAdminRequest(f.request(link,linkBody),f.env,link)).json()).toMatchObject({duplicate:true,ledgerEntryId:ledger});
+ expect((await handleTripAdminRequest(f.request(other,linkBody),f.env,other)).status).toBe(409);
+ expect(f.sqlite.prepare('SELECT account_id,payer_name,amount,ledger_entry_id,charitable_amount FROM trip_payments').all()).toEqual([{account_id:accountId,payer_name:'Sponsor Example',amount:50,ledger_entry_id:ledger,charitable_amount:0}]);
+ expect(f.sqlite.prepare("SELECT id,person_id,trip_account_id,charitable_amount,transaction_purpose FROM ledger_entries WHERE entry_type='income'").all()).toEqual([{id:ledger,person_id:donor,trip_account_id:accountId,charitable_amount:0,transaction_purpose:'trip_payment'}]);
+ expect(f.sqlite.prepare('SELECT SUM(amount) total FROM trip_payment_applications WHERE charge_id=?').get(chargeId)?.total).toBe(50);
+ await route(path+'/clear',{revision:3,movementId,clearedDate:'2027-01-04'});
+ expect(await state()).toMatchObject({remainingCents:0,transferredCents:5000,pendingTransferCents:0});
+ await route(path+'/send',{revision:4});
+ const after=f.sqlite.prepare('SELECT payload_json,source_revision FROM csm_distribution_inbox').get();expect(after.source_revision).toBe(4);expect(JSON.parse(after.payload_json).personalGift.movements[0].clearedDate).toBe('2027-01-04');
+ expect(f.sqlite.prepare('SELECT id,person_id,gross,net FROM financial_transactions').all()).toEqual(moneyBefore);
+ expect(f.sqlite.prepare("SELECT COUNT(*) n FROM ledger_entries WHERE entry_type='income'").get()?.n).toBe(1);
+ expect(f.sqlite.prepare('SELECT COUNT(*) n FROM trip_payments').get()?.n).toBe(1);
+ expect(f.sqlite.prepare('SELECT SUM(amount) n FROM trip_payments WHERE account_id=?').get(accountId)?.n).toBe(50);
+ expect(f.sqlite.prepare('SELECT COUNT(*) n FROM people WHERE email_normalized=?').get(shared)?.n).toBe(2);
+ }finally{f.sqlite.close();}
+});
