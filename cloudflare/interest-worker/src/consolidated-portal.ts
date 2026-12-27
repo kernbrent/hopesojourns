@@ -4,7 +4,8 @@ import {actorContext,effectiveUser,hasPortal,permissions,type MmtIdentity} from 
 import {publicUser} from './mmt-users';
 
 export type ConsolidatedEnv=AdminEnv&{CONSOLIDATED_PORTAL?:string;CSM_CONSOLIDATED?:Fetcher};
-export const consolidationEnabled=(env:ConsolidatedEnv)=>['test','production'].includes(env.ENVIRONMENT||'')&&env.CONSOLIDATED_PORTAL==='enabled';
+import {consolidationEnabled} from './portal-features';
+export {consolidationEnabled} from './portal-features';
 // Existing HS tools keep their handlers and write to the original table. Reads
 // use the HS ministry view so central CSM/partner entries cannot leak into HS.
 export function hsFinanceDatabase(db:D1Database):D1Database {

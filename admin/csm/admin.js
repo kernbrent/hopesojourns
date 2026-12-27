@@ -114,9 +114,9 @@
     state.csrfToken = session.csrfToken;
     byId("login-view").hidden = true;
     byId("portal-view").hidden = false;
-    byId("giving-nav-link").hidden = !state.canGiving;
-    byId("personal-gifts-nav-link").hidden = !state.canGiving;
-    byId("gift-instructions-nav-link").hidden = !state.canGiving;
+    if (byId("giving-nav-link")) byId("giving-nav-link").hidden = !state.canGiving;
+    if (byId("personal-gifts-nav-link")) byId("personal-gifts-nav-link").hidden = !state.canGiving;
+    if (byId("gift-instructions-nav-link")) byId("gift-instructions-nav-link").hidden = !state.canGiving;
     document.querySelectorAll("[data-giving-access]").forEach(element => { element.hidden = !state.canGiving; });
     document.querySelectorAll("[data-finance-access]").forEach(element => { element.hidden = !state.canFinance; });
     byId("dashboard-sync-button").disabled = state.givingReadOnly;
@@ -136,11 +136,11 @@
     byId("dashboard-view").hidden = giving;
     byId("giving-view").hidden = !giving;
     if (giving) {
-      byId("dashboard-nav-link").removeAttribute("aria-current");
-      byId("giving-nav-link").setAttribute("aria-current", "page");
+      byId("dashboard-nav-link")?.removeAttribute("aria-current");
+      byId("giving-nav-link")?.setAttribute("aria-current", "page");
     } else {
-      byId("dashboard-nav-link").setAttribute("aria-current", "page");
-      byId("giving-nav-link").removeAttribute("aria-current");
+      byId("dashboard-nav-link")?.setAttribute("aria-current", "page");
+      byId("giving-nav-link")?.removeAttribute("aria-current");
     }
     if (!giving) byId("giving-floating-scroll").hidden = true;
     else window.dispatchEvent(new Event("resize"));

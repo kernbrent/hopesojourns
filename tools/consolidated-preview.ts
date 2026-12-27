@@ -7,7 +7,7 @@ import csm from '../cloudflare/csm-test-worker/index';
 import {consolidatedIdentity} from '../cloudflare/interest-worker/src/consolidated-portal';
 const root=process.cwd(),port=4196;mkdirSync('.tmp',{recursive:true});
 const f=await ministryFixture(undefined,{databasePath:path.join(root,'.tmp/consolidated-preview-v2.sqlite')});
-const env={...f.env,ENVIRONMENT:'test',CONSOLIDATED_PORTAL:'enabled',ALLOWED_ORIGINS:`http://localhost:${port},http://127.0.0.1:${port}`,ADMIN_PASSWORD:'LocalReviewOnly!123',ADMIN_SESSION_SECRET:'local-review-only-secret-at-least-thirty-two-characters'} as any;
+const env={...f.env,ENVIRONMENT:process.env.CONSOLIDATED_PREVIEW_ENV==='production'?'production':'test',CONSOLIDATED_PORTAL:'enabled',ALLOWED_ORIGINS:`http://localhost:${port},http://127.0.0.1:${port}`,ADMIN_PASSWORD:'LocalReviewOnly!123',ADMIN_SESSION_SECRET:'local-review-only-secret-at-least-thirty-two-characters'} as any;
 env.CSM_CONSOLIDATED={fetch:(request:Request)=>csm.fetch(request,{ENVIRONMENT:'test',SHARED_SIGNIN:'enabled',TEST_DB:f.env.DB,LEDGER_ATTACHMENTS:f.env.RECEIPTS,ALLOWED_ORIGINS:env.ALLOWED_ORIGINS,IDENTITY:{fetch:(r:Request)=>consolidatedIdentity(r,env)}} as any)};
 globalThis.fetch=async()=>{throw Error('External requests are disabled in local review.');};
 const mime:Record<string,string>={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.svg':'image/svg+xml','.docx':'application/vnd.openxmlformats-officedocument.wordprocessingml.document','.woff2':'font/woff2'};

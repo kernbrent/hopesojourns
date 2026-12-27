@@ -1,10 +1,12 @@
 # Hope Sojourns developer guide
 
-Version 5.56
+Version 5.57
 
-Last reviewed: December 16, 2026
+Last reviewed: December 27, 2026
 
 ## Consolidated CSM and HS portal
+
+Session metadata and server routing both use src/portal-features.ts for the consolidation flag. Explicitly enabled production sessions must report consolidated_portal=true, otherwise mounted CSM pages redirect to the HS People screen and the shared CSM navigation is hidden. The original CSM controller tolerates legacy sidebar links being replaced by the shared sidebar. Validate the authenticated session in both test and production modes and open /admin/csm/#/giving; the Pull recent PayPal activity button must remain visible and send a CSRF-protected request to /api/interest/admin/csm/paypal/sync. Use a simulated provider response during verification. Preserve the current deployed Worker bundle/settings and Pages asset manifest when releasing this correction so later grant-tracker and public-site changes are retained. No schema or business-data change is required.
 
 The consolidated portal is approved for test and production on December 14, 2026. CSM, Hope Sojourns, and Ministry Finances share one sign-in and expandable navigation. Contacts and inboxes retain their existing boundaries. Bank connections remain off until Brent explicitly requests connection.
 
@@ -1638,6 +1640,8 @@ The browser-local hs-biblillion-opening-v1 value records the most recent America
 The test builder, static preview and isolated referral-preview allowlists include opening.js and opening.css. Normal builds still exclude Biblillion. Existing browser checks dismiss the preview in fresh contexts so their assertions continue to exercise gameplay; the dedicated tools/check-biblillion-opening.cjs checks the complete sequence, pause/skip/automatic finish, daily suppression, unfinished bypass, manual replay with preserved timer/input, reduced motion, small portrait/landscape layouts and blocked storage. tools/biblillion-opening.test.mjs verifies the policy, timeline boundaries and real example scores. Browser tooling uses the currently bundled Playwright runtime. No backend behavior changes; validate existing game regressions, mobile/Safari-style checks, static references and the palette before release. Authorized commit, push and test-only deployment after validation.
 
 ## Revision history
+
+- December 27, 2026 — Version 5.57. Corrected production consolidated-session metadata and legacy CSM sidebar references; documented signed-in PayPal navigation regression coverage.
 
 - December 14, 2026 — Version 5.55. Documented the approved production promotion, preserved CSM data and attachments, private backups, and safe rollback procedure.
 
