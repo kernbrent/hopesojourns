@@ -1,8 +1,12 @@
 # Hope Sojourns website style guide
 
-Version 4.144
+Version 4.145
 
-Last reviewed: December 16, 2026
+Last reviewed: December 28, 2026
+
+## Journey planning estimator
+
+The private editor uses shared palette tokens and five responsive summary tiles: traveler price, receipts, designated leader share and gap, gross HS funding, and net HS contribution. Gross leader share plus fees stays distinct from the net after expenses and internal time. Use explicit status text and signed amounts as well as color. Reflow cards and allow internal scenario-table scrolling at narrow widths. Identify the selected journey and show revision or unsaved import status. Save estimate is separate from exports and imports. The Word report emphasizes the net modeled shortfall and retains the estimate disclaimer; traveler-count scenarios remain optional and unchecked by default.
 
 ## Consolidated ministry navigation and finances
 
@@ -1085,6 +1089,8 @@ The silent opening is an approximately 11-second, full-screen game preview: dest
 On phones, keep the visuals and controls inside the available viewport, including compact landscape layouts and safe-area insets. Reduced motion shows a still overview with Play now instead of an auto-advancing animation. Show the opener at most once per Central-time day on a browser, and bypass it if either mode has an unfinished journey. Watch the opening in Help replays it without resetting the game or clearing typed text. Replay and Skip must leave the saved question clock intact.
 
 ## Revision history
+
+- December 28, 2026 - Version 4.145. Documented the private journey planning estimator, responsive tiles and donor estimate.
 
 - December 14, 2026 — Version 4.143. Added the isolated consolidated CSM/HS portal, shared navigation and ministry finances pilot. Test-only release; production unchanged.
 

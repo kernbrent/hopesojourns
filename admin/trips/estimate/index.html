@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="description" content="Hope Sojourns mission journey budget and break-even estimator">
+<title>Hope Sojourns | Journey Estimator</title>
+<link rel="stylesheet" href="/styles.css?v=26">
+<link rel="stylesheet" href="/admin/trips/estimate/style.css?v=1">
+</head>
+<body>
+<header class="top"><div class="brand"><span class="mark" aria-hidden="true">HS</span><div><strong>Hope Sojourns</strong><small>Christian Steps Ministries</small></div></div><div class="badge">PRIVATE MMT • PLANNING ONLY</div></header>
+<div id="estimateLoading" class="estimate-loading" role="status">Loading the journey estimate…</div>
+<main id="estimateApp" hidden>
+<section class="intro"><div><p class="eyebrow">Journey planning &amp; finance</p><h1>Journey estimator</h1><p>Build a per-traveler budget, see where every dollar goes, and find the point where the journey pays for itself.</p></div><div class="actions"><a id="backToBudget" class="button-link" href="/admin/trips/">Back to journey</a><button id="saveEstimate" class="primary" type="button">Save estimate</button><button id="importEstimate" type="button">Import estimate JSON</button><input id="estimateFile" type="file" accept=".json,application/json" hidden><button id="reset" class="subtle">Start blank</button><button id="exportEstimate" type="button">Export estimate JSON</button><button id="exportWord" class="primary">Export Word</button><button id="export" class="subtle">Export CSV</button><button id="print" class="subtle">Print / PDF</button></div></section>
+<div class="notice"><span class="notice-dot"></span><span><strong id="selectedJourney"></strong><br>Planning estimate only. Saving does not create or update budget register items, actual costs, traveler charges, expenses, deposits or public journey pages.</span></div><p id="estimateStatus" class="estimate-save-status" role="status"></p>
+<section class="card config">
+ <div class="card-heading"><div><h2>Journey setup</h2><p>Paying participants fund the trip; leader(s) travel without paying the participant price.</p></div><span class="tag">USD</span></div>
+ <div class="config-grid"><label>Estimate name<input id="name" type="text" maxlength="100"></label><label>Current paying travelers<div class="step"><button type="button" data-step="-1" aria-label="Decrease paying travelers">−</button><input id="payers" type="number" min="0" max="10000" step="1"><button type="button" data-step="1" aria-label="Increase paying travelers">+</button></div></label><label>Non-paying HS leaders<input id="leaders" type="number" min="0" step="1"></label><label>Expected paying travelers<input id="target" type="number" min="0" step="1"></label></div>
+ <div class="scenario-actions"><button class="chip" data-count="2">2 travelers</button><button class="chip" data-count="5">5 travelers</button><button class="chip" data-count="10">10 travelers</button><button id="targetBtn" class="chip">Use expected count</button></div>
+</section>
+<section class="kpis" aria-live="polite">
+ <article class="kpi"><span>Price per payer</span><strong id="priceKpi">$0</strong><small id="priceNote"></small></article>
+ <article class="kpi"><span>Traveler receipts</span><strong id="receiptKpi">$0</strong><small id="receiptNote"></small></article>
+ <article class="kpi"><span>Leader travel share</span><strong id="leaderKpi">$0</strong><div class="leader-coverage"><span id="leaderTravelKpi"></span><span id="leaderGapKpi"></span>)</div><small id="leaderNote"></small></article>
+ <article class="kpi"><span>Total HS funding</span><strong id="hsFundingKpi">$0</strong><small id="hsFundingNote"></small></article>
+ <article class="kpi profit"><span>Net HS contribution</span><strong id="profitKpi">$0</strong><small id="profitNote"></small></article>
+</section>
+<div class="layout"><div class="inputs">
+ <section class="card">
+  <div class="card-heading"><div><h2>1. Travel costs</h2><p>Enter the full journey cost for one traveler. These nine items form the leader-share calculation.</p></div><span class="tag teal">Eligible base</span></div>
+  <div class="costs" id="costFields"></div>
+  <div class="cost-row contingency-row"><label for="contingency">Contingency per paying traveler<small>Additional trip reserve; excluded from the leader-share base.</small></label><div class="field-money"><span>$</span><input id="contingency" type="number" min="0" step=".01"></div></div>
+  <label class="check"><input id="leaderContingency" type="checkbox"> Include the same contingency for each non-paying leader.</label>
+  <div class="subtotal"><span>Eligible travel subtotal / person</span><strong id="eligibleTotal">$0.00</strong></div>
+  <p class="hint">For a group-wide quote, divide the amount by the total number traveling (including leaders). If rates change with group size, adjust these inputs.</p>
+ </section>
+ <section class="card">
+  <div class="card-heading"><div><h2>2. Ministry donations</h2><p>Each amount is a contribution per paying traveler; add as many recipients as needed.</p></div></div>
+  <div id="donations"></div><button class="add" id="addDonation">+ Add ministry</button>
+  <div class="subtotal"><span>All ministry gifts / person</span><strong id="donationTotal">$0.00</strong></div>
+ </section>
+ <section class="card">
+  <div class="card-heading"><div><h2>3. HS leadership &amp; ministry fees</h2><p>Plan for leadership travel separately from the ministry's operating contribution.</p></div></div>
+  <label>HS leadership traveler share (%)<div class="suffix"><input id="sharePct" type="number" min="0" step=".1"><span>%</span></div></label>
+  <div class="formula"><strong id="shareFormula"></strong><small>Percent of eligible travel only; excludes gifts, fees and contingency.</small></div>
+  <div class="two"><label>HS organization fee method<select id="feeMode"><option value="fixed">Fixed fee per payer ($)</option><option value="percent">% of eligible travel</option></select></label><label id="feeLabel">Organization fee<div class="field-money" id="feeWrapper"><span>$</span><input id="fee" type="number" min="0" step=".01"></div></label></div>
+  <div class="internal-cost">
+    <h3>HS leader time (internal expense)</h3><p class="hint">Value the leader’s work without adding it to the participant price or leadership travel-share base.</p>
+    <div class="two"><label>Trip days per leader<input id="leaderDays" type="number" min="0" step="1"></label><label>HS leader cost per day<div class="field-money"><span>$</span><input id="leaderDailyRate" type="number" min="0" step=".01"></div></label></div>
+    <div class="subtotal"><span>Leader time, all leaders</span><strong id="leaderTimeTotal">$0.00</strong></div>
+    <p class="hint" id="leaderTimeFormula"></p>
+  </div>
+  <label>Additional organization cost (whole trip)<div class="field-money"><span>$</span><input id="overhead" type="number" min="0" step=".01"></div></label>
+  <p class="hint">Organization fees are revenue to HS. Leader time and additional organization costs are internal expenses deducted from net HS contribution only; avoid counting leader time twice.</p>
+ </section>
+ <section class="card">
+  <div class="card-heading"><div><h2>4. Selling price</h2><p>Choose a calculated price, or keep an advertised price fixed even if costs change.</p></div></div>
+  <label>Price model<select id="priceMode"><option value="suggested">Calculated from cost + share + fee</option><option value="fixed">Fixed advertised price</option></select></label>
+  <label id="fixedPriceRow">Advertised price per traveler<div class="field-money"><span>$</span><input id="fixedPrice" type="number" min="0" step=".01"></div></label>
+  <div class="subtotal"><span>Calculated price</span><strong id="suggestedTotal">$0.00</strong></div><div id="varianceCallout" class="hint"></div>
+ </section>
+</div><div class="results">
+ <section class="card result-card">
+  <div class="card-heading"><div><h2>Is this journey sustainable?</h2><p>Compare participant receipts with the actual planned costs for your group.</p></div></div>
+  <div id="statusBox" class="status-box"><div><strong id="statusTitle"></strong><p id="statusDetail"></p></div><span id="statusValue"></span></div>
+  <div class="break-grid"><div class="emphasis"><small>Leader travel break-even</small><strong id="leaderTravelBE"></strong><p>Leader share + HS organization fee cover the nine eligible leader travel costs.</p></div><div class="emphasis"><small>Fully costed HS break-even</small><strong id="be"></strong><p>All modeled costs, including leader time and organization overhead.</p></div><div><small>Cash break-even before leader time</small><strong id="cashBE"></strong><p>Fees may offset leader travel; includes contingency and other overhead.</p></div><div><small>Leader share alone</small><strong id="reserveBE"></strong><p>Paying travelers to cover modeled leader travel and optional contingency from the designated share.</p></div><div><small>Keep full HS fee</small><strong id="protectedBE"></strong><p>Cover direct and leader travel costs before time and overhead, without using organization fees.</p></div></div>
+  <div class="meter-label"><span id="coverageLabel">Leader travel coverage</span><strong id="coverageVal"></strong></div><div class="meter" role="progressbar" aria-label="Eligible leader travel funded by share plus organization fee" aria-valuemin="0" aria-valuemax="100" id="meter"><div id="meterFill"></div></div>
+  <p class="hint" id="coverageDetail"></p>
+  <div class="explain"><strong>What HS actually keeps</strong><dl><div><dt>Organization fee income</dt><dd id="feeIncome"></dd></div><div><dt>Leader travel share collected</dt><dd id="shareIncome"></dd></div><div><dt>Leader travel + optional contingency</dt><dd id="leaderExpense"></dd></div><div><dt>Price variance vs calculated</dt><dd id="priceVariance"></dd></div><div><dt>Additional organization costs</dt><dd id="overheadExpense"></dd></div><div><dt>Cash contribution before leader time</dt><dd id="cashContribution"></dd></div><div><dt>Leader time (internal expense)</dt><dd id="leaderTimeExpense"></dd></div><div class="total"><dt>Net contribution after modeled costs</dt><dd id="netContribution"></dd></div></dl></div>
+ </section>
+ <section class="card">
+  <div class="card-heading"><div><h2>Where the money goes</h2><p>Proposed funding buckets for paying travelers, and leader/overhead costs shown separately.</p></div></div>
+  <div class="bar" id="allocationBar" aria-label="Allocation of calculated participant price"></div>
+  <div id="legend" class="legend"></div>
+  <div class="table-wrap"><table><thead><tr><th>Bucket</th><th>Per payer</th><th>Group funds</th></tr></thead><tbody id="allocationRows"></tbody><tfoot id="allocationFoot"></tfoot></table></div>
+  <div class="expense-summary"><div><span>Direct paying traveler costs</span><strong id="payingCost"></strong></div><div><span>Leader travel costs + reserve</span><strong id="totalLeader"></strong></div><div><span>Total trip costs + contingency</span><strong id="totalTripCosts"></strong></div><div><span>Additional organization costs</span><strong id="totalOverhead"></strong></div><div><span>HS leader time (internal)</span><strong id="totalLeaderTime"></strong></div><div class="total"><span>Total modeled costs and reserves</span><strong id="totalCost"></strong></div></div>
+ </section>
+ <section class="card">
+  <div class="card-heading"><div><h2>Current vs. expected</h2><p>Compare the current traveler count with your original expected enrollment, using the same price and cost assumptions.</p></div></div>
+  <div class="table-wrap"><table><thead><tr><th>Measure</th><th id="currentHeading">Current</th><th id="targetHeading">Expected</th><th>Difference</th></tr></thead><tbody id="compareRows"></tbody></table></div>
+  <p class="hint">Missed receipts are not the same as lost profit: additional travelers would also incur costs.</p>
+ </section>
+ <section class="card">
+  <div class="card-heading"><div><h2>Traveler-count scenarios</h2><p>See when the net contribution turns positive. Click a row to model that count.</p></div><label class="check export-option"><input id="includeScenarios" type="checkbox" autocomplete="off"> Include in Export</label></div>
+  <div class="table-wrap scenario-wrap"><table><thead><tr><th>Paying</th><th>Receipts</th><th>Share + fee vs. leader travel</th><th>HS net</th><th>Status</th></tr></thead><tbody id="scenarioRows"></tbody></table></div>
+ </section>
+</div></div>
+<footer><strong>Hope Sojourns</strong><span>Go with Hope, Serve with Faith.</span><span>Planning estimates, not accounting records or a guarantee of profit. Rounded to cents. All travelers assumed to have equal direct travel costs.</span></footer>
+</main>
+<script src="/admin/trips/estimate/model.js?v=1" defer></script><script src="/admin/trips/estimate/word-export.js?v=1" defer></script><script src="/admin/trips/estimate/validation.js?v=1" defer></script><script src="/admin/trips/estimate/app.js?v=1" defer></script>
+</body>
+</html>

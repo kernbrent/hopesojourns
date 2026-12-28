@@ -8,7 +8,7 @@ const state = {
   bootstrap: null,
   workspace: null,
   tripId: null,
-  activeTab: new URLSearchParams(location.search).get("view") === "vetting" ? "prospects" : "overview",
+  activeTab: new URLSearchParams(location.search).get("view") === "vetting" ? "prospects" : new URLSearchParams(location.search).get("view") === "budget" ? "budget" : "overview",
   accountLinks: new Map(),
   guidedHelp: true,
   guideSteps: [],
@@ -978,6 +978,7 @@ function updateBudgetExpandButton() {
 function renderBudget() {
   const totals = financeTotals();
   const trip = state.workspace.trip;
+  document.querySelector("#trip-open-estimator").href = "/admin/trips/estimate/?tripId=" + encodeURIComponent(trip.id);
   const planForm = document.querySelector("#trip-budget-plan-form");
   planForm.elements.payingTravelerCount.value = trip.paying_traveler_count || 1;
   const completed = Boolean(trip.budget_completed_at);

@@ -1,8 +1,8 @@
 # Hope Sojourns developer guide
 
-Version 5.57
+Version 5.58
 
-Last reviewed: December 27, 2026
+Last reviewed: December 28, 2026
 
 ## Consolidated CSM and HS portal
 
@@ -986,6 +986,12 @@ The HSLedger importer accepts `.xlsx` or `.csv`, no more than 2 MB and 1,000 dat
 
 Manual entries reuse category values already present in the database while retaining safe defaults. Existing manual, spreadsheet, and CSM ledger rows can be corrected through the authenticated update route or permanently removed through the typed-confirmation delete control; both actions write audit events. An expense with receipts cannot be changed to income until those receipts are removed. Deleting a ledger entry also removes its receipt metadata and private objects; deleting a CSM-sourced ledger row does not delete its upstream `financial_transactions` record. Editing does not change the row's source or unique import key. Amounts are stored as positive numbers and interpreted through `entry_type`; financial reporting computes balance as income minus expenses.
 
+### Private journey planning estimate
+
+Money > Budget & funding links to /admin/trips/estimate/?tripId= for the selected journey. GET and PUT /admin/trips/{id}/estimate enforce trip read/edit permission, authentication, and CSRF on PUT. The versioned hs-journey-estimate/v1 input is bounded and normalized server-side. Migration 0085 creates trip_planning_estimates with one latest saved revision per trip. Conditional writes reject stale revisions; a unique save ID guards the atomic audit. Estimates never update actual budget items, traveler charges, payments, ledger, or public details. JSON import remains an unsaved draft until explicitly saved. Unsaved drafts stay in memory, never shared local storage. The editor uses the standalone integer-cent calculations and Word/CSV/JSON outputs.
+
+Run node tools/start-journey-estimate-preview.cjs for isolated synthetic journeys on localhost:4201. Worker trip-planning-estimate.test.ts verifies per-journey storage, no ledger mutations, validation, concurrency, CSRF and privacy. Apply the additive migration to separate test and production databases before publishing the corresponding Worker/UI; never copy journey data.
+
 ### Actual trip platform
 
 `/cloudflare/interest-worker/src/trip-platform.ts` owns actual-trip administration and the three intentionally different participant-facing surfaces:
@@ -1640,6 +1646,8 @@ The browser-local hs-biblillion-opening-v1 value records the most recent America
 The test builder, static preview and isolated referral-preview allowlists include opening.js and opening.css. Normal builds still exclude Biblillion. Existing browser checks dismiss the preview in fresh contexts so their assertions continue to exercise gameplay; the dedicated tools/check-biblillion-opening.cjs checks the complete sequence, pause/skip/automatic finish, daily suppression, unfinished bypass, manual replay with preserved timer/input, reduced motion, small portrait/landscape layouts and blocked storage. tools/biblillion-opening.test.mjs verifies the policy, timeline boundaries and real example scores. Browser tooling uses the currently bundled Playwright runtime. No backend behavior changes; validate existing game regressions, mobile/Safari-style checks, static references and the palette before release. Authorized commit, push and test-only deployment after validation.
 
 ## Revision history
+
+- December 28, 2026 - Version 5.58. Added private per-journey estimates, JSON transfer, optimistic revision and ledger-isolated saving.
 
 - December 27, 2026 — Version 5.57. Corrected production consolidated-session metadata and legacy CSM sidebar references; documented signed-in PayPal navigation regression coverage.
 

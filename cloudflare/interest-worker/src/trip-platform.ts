@@ -4,6 +4,7 @@ import {templateStatements,readiness} from './planning';
 import {handleMemoriesAdmin,handleTripStories,portalMemories,portalPhoto,liveMemories,livePhoto} from './trip-memories';
 import { handleDevotionalLibrary, masterStatement, requireDevotional } from "./devotional-library";
 import {can} from './mmt-permissions';
+import {handleTripEstimate} from './trip-planning-estimate';
 import { standardTripStatements, assignTravelerBudget, allocatePayment } from './ministry-budget';
 import {
   AdminError,
@@ -2593,6 +2594,9 @@ async function routeTripAdmin(request: Request, env: AdminEnv, path: string): Pr
   const portalCredential = path.match(/^\/admin\/trips\/([0-9a-f-]{36})\/portal-credential$/i);
   if (portalCredential && request.method === "GET") return revealPortalCredential(request, env, portalCredential[1]);
   if (portalCredential && request.method === "POST") return updatePortalCredential(request, env, portalCredential[1]);
+
+  const estimate = path.match(/^\/admin\/trips\/([0-9a-f-]{36})\/estimate$/i);
+  if (estimate && ['GET','PUT'].includes(request.method)) return handleTripEstimate(request, env, estimate[1]);
 
   const budgetPlan = path.match(/^\/admin\/trips\/([0-9a-f-]{36})\/budget-plan$/i);
   if (budgetPlan && request.method === "POST") return updateBudgetPlan(request, env, budgetPlan[1]);
