@@ -2,7 +2,7 @@
 (()=>{
  const home='/admin/ministry/';
  const groups=[
- ['trips','Trips & destinations',[['Trips','/admin/trips/','trips'],['Devotional library','/admin/trips/?library=devotionals','trips'],['Destinations','/admin/destinations/','destinations']]],
+ ['trips','Trips & destinations',[['Trips','/admin/trips/','trips'],['Journey Estimator','/admin/trips/?view=estimate','trips'],['Devotional library','/admin/trips/?library=devotionals','trips'],['Destinations','/admin/destinations/','destinations']]],
  ['people','People & ministry',[['Outreach','/admin/outreach/','contacts'],['Visitor insights','/admin/discovery/','contacts'],['People','/admin/#people','contacts'],['Contact spreadsheet','/admin/#grid','contacts'],['Meetings & relationships','/admin/meetings/','contacts'],['Ministries & partners','/admin/#ministries','contacts'],['Teams','/admin/#teams','contacts'],['Requests','/admin/#requests','contacts'],['Internship toolkit','/admin/#internship-toolkit','contacts']]],
  ['finances','Finances',[['Dashboard','/admin/finance/','finances'],['Income','/admin/finance/#income','finances'],['Expenses','/admin/finance/#expenses','finances'],['Invoices','/admin/finance/#invoices','finances'],['Mileage','/admin/finance/#mileage','finances'],['Reports','/admin/finance/#reports','finances'],['Payment inbox','/admin/#csm-inbox','finances'],['Grant Tracker','/admin/ministry-finances/#grants','finances'],['Finance settings','/admin/finance/#settings','finances']]],
  ['volunteer','Volunteer Time',[['Volunteer Time','/admin/volunteer/','volunteer']]],
@@ -23,7 +23,7 @@
   const account=link(['My profile & users','/admin/account/','self']);if(account)nav.append(account);
  }
  groups.find(g=>g[0]==='people')[2].unshift(['Biblillion insights','/admin/biblillion/','contacts']);
- function key(url){const u=new URL(url,location.origin);let h=u.hash;if(['#home','#dashboard','#profile'].includes(h))h='';return u.pathname.replace(/index\.html$/,'')+(u.searchParams.get('library')==='devotionals'?'?library=devotionals':'')+h;}
+ function key(url){const u=new URL(url,location.origin);let h=u.hash;if(['#home','#dashboard','#profile'].includes(h))h='';return u.pathname.replace(/index\.html$/,'')+(u.searchParams.get('library')==='devotionals'?'?library=devotionals':u.searchParams.get('view')==='estimate'?'?view=estimate':'')+h;}
  function selection(){if(!nav)return;const current=key(location.href),changed=current!==lastRoute;lastRoute=current;let match=[...nav.querySelectorAll('a[data-route]')].find(a=>key(a.href)===current);if(!match&&location.pathname.startsWith('/admin/trips/'))match=nav.querySelector('[data-trip-home]');if(!match&&location.pathname==='/admin/ministry/'&&/^#(trip|account)\//.test(location.hash))match=nav.querySelector('[data-trip-overview]');nav.querySelectorAll('a[data-route]').forEach(a=>{a.classList.remove('is-active');if(a===match)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});if(changed)nav.querySelectorAll('details').forEach(d=>{d.open=!!match&&d.contains(match);});}
  function link([title,href,permission]){if(!allowed(permission))return null;const a=document.createElement('a');a.textContent=title;a.href=href;a.dataset.route='true';a.dataset.adminLink='true';if(title==='Trips')a.dataset.tripHome='true';if(title==='Trip overview')a.dataset.tripOverview='true';return a;}
  function collapsed(value){document.body.classList.toggle('mmt-menu-collapsed',value);toggle.setAttribute('aria-expanded',String(!value));toggle.textContent=value?'Show menu':'Hide menu';}

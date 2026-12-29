@@ -1,4 +1,5 @@
 const API_BASE = "/api/interest";
+const estimatePicker = new URLSearchParams(location.search).get("view") === "estimate";
 const ADMIN_NAVIGATION_SESSION_KEY = "hope-sojourns-admin-navigation";
 const TRIP_GUIDED_HELP_KEY = "hope-sojourns-trip-guided-help";
 const ADMIN_SIDEBAR_KEY = "hope-sojourns-admin-sidebar-collapsed";
@@ -584,6 +585,10 @@ function renderTripList() {
   const list = document.querySelector("#trip-list");
   const empty = document.querySelector("#trip-empty");
   list.replaceChildren();
+  if (estimatePicker) {
+    document.querySelector("#trip-list-title").textContent = "Journey Estimator";
+    document.querySelector("#trip-list-panel .trip-section-heading > p").textContent = "Select a journey to create or reopen its planning estimate.";
+  }
   empty.hidden = state.bootstrap.trips.length > 0;
   state.bootstrap.trips.forEach(trip => {
     const card = node("article", "trip-list-card");
@@ -595,9 +600,12 @@ function renderTripList() {
     const meta = node("div", "trip-card-meta");
     meta.append(node("span", "", dateRange(trip.start_date, trip.end_date)), node("span", "", `${Number(trip.member_count || 0)} team members`));
     card.append(meta);
-    const button = node("button", "trip-button trip-button-outline", "Open trip");
+    const button = node("button", "trip-button trip-button-outline", estimatePicker ? "Open estimate" : "Open trip");
     button.type = "button";
-    button.addEventListener("click", () => openTrip(trip.id));
+    button.addEventListener("click", () => {
+      if (estimatePicker) location.href = "/admin/trips/estimate/?tripId=" + encodeURIComponent(trip.id);
+      else openTrip(trip.id);
+    });
     card.append(button);
     list.append(card);
   });
