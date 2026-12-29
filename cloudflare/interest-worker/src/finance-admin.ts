@@ -58,7 +58,22 @@ async function records(request: Request, env: AdminEnv) {
   const base=`FROM ledger_entries l LEFT JOIN finance_review r ON r.ledger_id=l.id ${clause}`;
   const [entries,summary]=await Promise.all([
     env.DB.prepare(`SELECT l.*,r.expense_purpose,r.updated_at AS review_updated_at,COALESCE(r.trip_id,l.trip_id) AS linked_trip_id,r.ministry_id,COALESCE(r.status,'included') AS review_status,COALESCE(r.accountant_review,0) AS accountant_review,COALESCE(r.reimbursable,0) AS reimbursable,COALESCE(r.reimbursed,0) AS reimbursed,COALESCE(r.notes,'') AS review_notes,(SELECT COUNT(*) FROM ledger_receipts WHERE ledger_entry_id=l.id) AS receipt_count,(SELECT i.number FROM finance_invoice_payments p JOIN finance_invoices i ON i.id=p.invoice_id WHERE p.ledger_id=l.id) AS invoice_number ${base} ORDER BY l.transaction_date DESC,l.id LIMIT 100 OFFSET ?`).bind(...values,(page-1)*100).all(),
-    env.DB.prepare(`SELECT COUNT(*) AS count,COALESCE(SUM(CASE WHEN l.entry_type='income' THEN ROUND(l.amount*100) ELSE 0 END),0)/100.0 AS income,COALESCE(SUM(CASE WHEN l.entry_type='income' AND l.charitable_amount>0 THEN ROUND(l.charitable_amount*100) ELSE 0 END),0)/100.0 AS gross_giving,COALESCE(SUM(CASE WHEN l.entry_type='expense' THEN ROUND(l.amount*100) ELSE 0 END),0)/100.0 AS expenses ${base}`).bind(...values).first()
+    // Allocate the actual receipt to its charitable portion; classify the remaining cash by recorded purpose.
+    env.DB.prepare(`WITH classified AS (
+      SELECT l.entry_type,ROUND(l.amount*100) AS cents,
+        CASE WHEN l.entry_type='income' AND l.charitable_amount>0 THEN ROUND(l.charitable_amount*100) ELSE 0 END AS gross_gift_cents,
+        CASE WHEN l.entry_type='income' AND l.charitable_amount>0
+          THEN ROUND(MIN(l.amount,l.charitable_amount*CASE WHEN l.gross>0 THEN l.amount/l.gross ELSE 1 END)*100)
+          ELSE 0 END AS net_gift_cents,
+        CASE WHEN l.transaction_purpose='trip_payment' OR (l.transaction_purpose IN ('admin_fee','other') AND l.trip_id IS NOT NULL) THEN 1 ELSE 0 END AS journey_receipt
+      ${base})
+      SELECT COUNT(*) AS count,
+        COALESCE(SUM(CASE WHEN entry_type='income' THEN cents ELSE 0 END),0)/100.0 AS income,
+        COALESCE(SUM(gross_gift_cents),0)/100.0 AS gross_giving,
+        COALESCE(SUM(net_gift_cents),0)/100.0 AS net_giving,
+        COALESCE(SUM(CASE WHEN entry_type='income' AND journey_receipt=1 THEN cents-net_gift_cents ELSE 0 END),0)/100.0 AS journey_payments,
+        COALESCE(SUM(CASE WHEN entry_type='income' AND journey_receipt=0 THEN cents-net_gift_cents ELSE 0 END),0)/100.0 AS other_income,
+        COALESCE(SUM(CASE WHEN entry_type='expense' THEN cents ELSE 0 END),0)/100.0 AS expenses FROM classified`).bind(...values).first()
   ]);
   const thanks=await giftThanksForEntries(env,entries.results.map(row=>String(row.id)));
   return adminJson({entries:entries.results.map(row=>({...row,thankYou:thanks.get(String(row.id))||[]})),summary,page,pageSize:100});

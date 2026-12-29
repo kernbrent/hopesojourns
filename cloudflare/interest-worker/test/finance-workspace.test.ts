@@ -75,8 +75,30 @@ describe('HS bookkeeping extensions',()=>{
        amount,name,transaction_purpose,charitable_amount,currency,accounting_class,gross,fee,net,created_at,updated_at)
       VALUES('bank-transfer','manual','bank-transfer','bank-transfer','2026-09-17','expense','PayPal','Internal transfer','Balance transfer',323.89,'CSM bank','general',0,'USD','internal_transfer',-323.89,0,-323.89,?,?)`).run(now,now);
     const data=await (await f.call('records?from=2026-01-01&to=2026-12-31')).json() as any;
-    expect(data.summary).toMatchObject({count:1,gross_giving:100,income:97.52,expenses:0});
+    expect(data.summary).toMatchObject({count:1,gross_giving:100,net_giving:97.52,journey_payments:0,other_income:0,income:97.52,expenses:0});
     expect(data.entries.map((entry:any)=>entry.id)).toEqual(['gift']);
+  });
+  it('reconciles net charitable receipts, trip payments and other income without mutating the ledger',async()=>{
+    const f=await setup();
+    const add=(id:string,amount:number,charity:number,purpose:string,gross:number|null,day='2026-09-17',accounting='operating')=>f.sqlite.prepare(`INSERT INTO ledger_entries
+      (id,source_type,import_key,content_fingerprint,transaction_date,entry_type,payment_type,budget_category,amount,name,transaction_purpose,charitable_amount,currency,accounting_class,gross,created_at,updated_at)
+      VALUES(?,'manual',?,?,?,'income','Check','General',?,'Test',?,?,'USD',?,?,'2026','2026')`).run(id,id,id,day,amount,purpose,charity,accounting,gross);
+    add('gift',97.52,100,'donation',100);
+    add('partial',95,40,'donation',100); // $38 net gift and $57 other after proportional fees.
+    add('manual-partial',100,20,'donation',null);
+    add('trip',555,0,'trip_payment',null);
+    add('sponsor',50,0,'trip_payment',null);
+    add('trip-2',300,0,'trip_payment',null);
+    add('other',25,0,'other',null);
+    add('excluded',100,100,'donation',null);
+    await f.call('review/excluded',{status:'excluded'},'PUT');
+    add('old',100,100,'donation',null,'2025-12-31');
+    add('transfer',400,0,'other',null,'2026-09-17','internal_transfer');
+    const before=f.sqlite.prepare('SELECT * FROM ledger_entries ORDER BY id').all();
+    const {summary}=await (await f.call('records?from=2026-01-01&to=2026-12-31&status=included')).json() as any;
+    expect(summary).toMatchObject({count:7,gross_giving:160,net_giving:155.52,journey_payments:905,other_income:162,income:1222.52,expenses:0});
+    expect(Math.round((summary.net_giving+summary.journey_payments+summary.other_income)*100)).toBe(Math.round(summary.income*100));
+    expect(f.sqlite.prepare('SELECT * FROM ledger_entries ORDER BY id').all()).toEqual(before);
   });
   it('requires a planned trip for expense purpose and preserves historical links after completion',async()=>{
     const f=await setup(),id=await income(f);

@@ -126,6 +126,9 @@ describe("Admin Portal sign-in contract", () => {
     expect(adminScript).toContain('`${year} net received`');
     expect(financeScript).toContain("Gross donor gifts");
     expect(financeScript).toContain("Net income received");
+    expect(financeScript).toContain("Net donor gifts");
+    expect(financeScript).toContain("Journey payments");
+    expect(financeScript).toContain("Other income");
     expect(financeScript).toContain("status=included");
   });
 
