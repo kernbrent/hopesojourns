@@ -155,7 +155,7 @@ def add_index(doc: Document, lines: list[str], heading_lookup: dict[str, str]) -
         for entry_number, (letter, items) in enumerate(group):
             p = cell.paragraphs[0] if entry_number == 0 else cell.add_paragraph()
             p.paragraph_format.space_after = Pt(0)
-            p.paragraph_format.line_spacing = 1.0
+            p.paragraph_format.line_spacing = 0.96
             set_run_font(p.add_run(letter + "  "), size=9, color=COLORS["forest_deep"], bold=True)
             for i, (term, anchor) in enumerate(items):
                 if i:
