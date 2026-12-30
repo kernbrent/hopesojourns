@@ -133,9 +133,11 @@ def add_contents(doc: Document, headings: list[str], revision: str = "") -> None
 def add_index(doc: Document, lines: list[str], heading_lookup: dict[str, str]) -> None:
     heading = doc.add_paragraph("Index", style="Heading 1")
     heading.paragraph_format.page_break_before = True
+    heading.paragraph_format.space_before = Pt(0)
+    heading.paragraph_format.space_after = Pt(6)
     add_bookmark(heading, "index", 999)
     note = doc.add_paragraph()
-    note.paragraph_format.space_after = Pt(6)
+    note.paragraph_format.space_after = Pt(2)
     add_inline_text(note, "Numbers refer to guide sections. In desktop Word, Ctrl+click a topic to jump there; on a phone, tap it.", base_size=9)
     entries = []
     for line in lines:
@@ -155,7 +157,7 @@ def add_index(doc: Document, lines: list[str], heading_lookup: dict[str, str]) -
         for entry_number, (letter, items) in enumerate(group):
             p = cell.paragraphs[0] if entry_number == 0 else cell.add_paragraph()
             p.paragraph_format.space_after = Pt(0)
-            p.paragraph_format.line_spacing = 0.96
+            p.paragraph_format.line_spacing = 1.0
             set_run_font(p.add_run(letter + "  "), size=9, color=COLORS["forest_deep"], bold=True)
             for i, (term, anchor) in enumerate(items):
                 if i:

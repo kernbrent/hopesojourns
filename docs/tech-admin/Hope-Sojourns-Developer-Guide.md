@@ -1,8 +1,12 @@
 # Hope Sojourns developer guide
 
-Version 5.58
+Version 5.61
 
-Last reviewed: December 28, 2026
+Last reviewed: December 29, 2026
+
+## Finance dashboard income breakdown
+
+The authenticated /admin/finance/records summary includes gross_giving, net_giving, journey_payments, other_income, income and expenses. The read-only SQL aggregates all records matching existing filters, not just the displayed page; internal transfers are excluded. Gross giving remains the recorded charitable amount. Net giving allocates actual receipt cents to charitable portions proportionally when gross is known, otherwise up to the recorded charitable amount. Non-charitable trip payments and linked journey fees are separate from other income. These three net buckets reconcile in cents to total income. No schema, ledger or charitable classification changes are made. Deploy the Worker before the versioned finance page assets.
 
 ## Consolidated CSM and HS portal
 
@@ -146,6 +150,8 @@ Validate with Worker TypeScript, the complete Worker tests (including real SQLit
 
 
 ## Public newsletter archive and resource category links
+
+The December 29, 2026 issue is resources/newsletters/2026-12-29/index.html, adapted from the approved Growing Together newsletter, with its final PDF and local copies of the four approved photographs. Preserve the earlier December 14 route and November edition. resources/newsletters/newsletters.js updates the direct issue link and PDF download from each selected option. The archive has no iframe. Each issue opens as a full page with normal document scrolling; no embedded parameter or frame navigation behavior is needed. Every issue remains independently readable without JavaScript. Three PDF files provide issue-specific downloads. Keep source contact exports, payroll documents and email delivery state private and outside the public build. No API or schema change is involved.
 
 resources/newsletters/index.html lists editions; resources/newsletters/2026-11/index.html is the November 2026 public web edition. resources/newsletters/newsletters.css scopes the editorial layout and uses styles.css palette tokens. Both pages load /styles.css and /script.js. Source content was verified against the sent November 9 newsletter and General/HopeSojourns-Newsletter/newsletter-2026-11.json. Preserve all approved sections, journey dates, estimated pricing and conditions when converting future issues. Exclude email envelope details, private recipient lists and email-only unsubscribe controls. Preserve images without cropping.
 
@@ -1646,6 +1652,12 @@ The browser-local hs-biblillion-opening-v1 value records the most recent America
 The test builder, static preview and isolated referral-preview allowlists include opening.js and opening.css. Normal builds still exclude Biblillion. Existing browser checks dismiss the preview in fresh contexts so their assertions continue to exercise gameplay; the dedicated tools/check-biblillion-opening.cjs checks the complete sequence, pause/skip/automatic finish, daily suppression, unfinished bypass, manual replay with preserved timer/input, reduced motion, small portrait/landscape layouts and blocked storage. tools/biblillion-opening.test.mjs verifies the policy, timeline boundaries and real example scores. Browser tooling uses the currently bundled Playwright runtime. No backend behavior changes; validate existing game regressions, mobile/Safari-style checks, static references and the palette before release. Authorized commit, push and test-only deployment after validation.
 
 ## Revision history
+
+- December 29, 2026 - Version 5.61. Removed archive iframe and embedded-reader behavior, preserving direct issue navigation and matched PDF downloads.
+
+- December 29, 2026 - Version 5.60. Documented the December 29 newsletter, archive reader script, issue PDFs, embedded presentation and private-data boundary.
+
+- December 28, 2026 - Version 5.59. Finance dashboard reconciles charitable receipts, journey payments, and other income without ledger changes.
 
 - December 28, 2026 - Version 5.58. Added private per-journey estimates, JSON transfer, optimistic revision and ledger-isolated saving.
 

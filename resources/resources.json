@@ -1,7 +1,47 @@
 {
-  "version": 10,
-  "updated": "2026-11-11",
+  "version": 12,
+  "updated": "2026-12-29",
   "items": [
+    {
+      "id": "newsletter-2026-12-29",
+      "type": "Newsletter",
+      "title": "Hope Sojourns News — December 29, 2026",
+      "subtitle": "Growing Together",
+      "description": "Three streams of service, university relationships, Metro Relief journeys, Prove All Things, and our monthly partner goal.",
+      "author": "Hope Sojourns",
+      "date": "2026-12-29",
+      "url": "/resources/newsletters/2026-12-29/",
+      "featured": true,
+      "tags": [
+        "newsletter",
+        "Mexico City",
+        "internships",
+        "corporate journeys",
+        "Metro Relief",
+        "podcast",
+        "monthly giving"
+      ],
+      "actionLabel": "Read the newsletter"
+    },
+    {
+      "id": "newsletter-2026-12",
+      "type": "Newsletter",
+      "title": "Hope Sojourns News — December 2026",
+      "subtitle": "Mexico is next—and we’re building toward 100/100",
+      "description": "Open spots for Mexico, Metro Relief journeys, John on the Bench in Athens, and our monthly giving goal.",
+      "author": "Hope Sojourns",
+      "date": "2026-12-14",
+      "url": "/resources/newsletters/2026-12/",
+      "featured": true,
+      "tags": [
+        "newsletter",
+        "Mexico City",
+        "Athens",
+        "Metro Relief",
+        "monthly giving"
+      ],
+      "actionLabel": "Read the newsletter"
+    },
     {
       "id": "newsletter-2026-11",
       "type": "Newsletter",

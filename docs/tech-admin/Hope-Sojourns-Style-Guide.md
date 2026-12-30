@@ -1,8 +1,8 @@
 # Hope Sojourns website style guide
 
-Version 4.145
+Version 4.147
 
-Last reviewed: December 28, 2026
+Last reviewed: December 29, 2026
 
 ## Journey planning estimator
 
@@ -96,6 +96,8 @@ Sidebar Tasks & follow-up displays an open-task numeric badge, and Inbox display
 
 
 ## Newsletter web editions and Resources navigation
+
+The archive uses a newest-first issue selector, Open this issue and a matching PDF download. Selecting an issue updates both links. Open newsletters as ordinary full pages with one browser scrollbar; do not embed a separately scrolling reader. Show the December 29 Growing Together issue first while preserving December 14 and November. Keep direct issue links as a no-script fallback. Use subtle forest, gold, coral and paper backgrounds, serif headings, real bullets for the three streams, and proportionally scaled photos with text wrapping on desktop and full-width images on phones. Preserve the WitLooL closing and explanatory trademark notice in every new communication. Each edition retains the standard site shell.
 
 The shared header presents Resources as a native disclosure dropdown. Include All resources, Newsletters, Guided readings, Collections, Articles, Sermons, Devotionals, Songs, Videos and Brochures. Support click, touch, Enter/Space, Tab, Escape, outside click and focus leaving the dropdown; keep mobile links inline within the scrollable Menu panel. Preserve an ordinary Resources link in the footer.
 
@@ -1089,6 +1091,10 @@ The silent opening is an approximately 11-second, full-screen game preview: dest
 On phones, keep the visuals and controls inside the available viewport, including compact landscape layouts and safe-area insets. Reduced motion shows a still overview with Play now instead of an auto-advancing animation. Show the opener at most once per Central-time day on a browser, and bypass it if either mode has an unfinished journey. Watch the opening in Help replays it without resetting the game or clearing typed text. Replay and Skip must leave the saved question clock intact.
 
 ## Revision history
+
+- December 29, 2026 - Version 4.147. Removed the embedded newsletter reader so editions open as full pages with one browser scrollbar. Issue selection and PDF downloads remain.
+
+- December 29, 2026 - Version 4.146. Added the Metro Relief style archive reader, December 29 issue, synchronized PDF downloads, subtle sections and communications signature.
 
 - December 28, 2026 - Version 4.145. Documented the private journey planning estimator, responsive tiles and donor estimate.
 
